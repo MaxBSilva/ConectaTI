@@ -165,7 +165,7 @@ public sealed class Evolution180Tests : IDisposable
                 Assert.Equal(7, tabs.Items.Count);
                 Assert.Equal(ExecutablesSettingsDialog.TabShortcutsIndex, tabs.SelectedIndex);
                 var shortcutsList = (ItemsControl)settingsDlg.FindName("ShortcutsItemsControl");
-                Assert.Equal(11, shortcutsList.Items.Count);
+                Assert.Equal(12, shortcutsList.Items.Count);
                 settingsDlg.Close();
 
                 // 5. Renderiza modo claro (Light) + compacto + fonte 16 (combinação independente de fonte maior com densidade compacta)
