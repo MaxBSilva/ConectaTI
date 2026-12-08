@@ -17,6 +17,7 @@ public sealed class RdpTests : IDisposable
     private readonly SqliteRepository repo;
     public RdpTests()
     {
+        ConectaTI.App.Localization.LocalizationService.Current.SetLanguage(AppLanguage.Portuguese);
         paths = new(root); logger = new(paths); repo = new(paths, logger); repo.InitializeAndMigrate();
     }
     // Same properties as the reported case, with fictional host and account.
