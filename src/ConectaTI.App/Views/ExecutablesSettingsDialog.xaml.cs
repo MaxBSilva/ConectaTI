@@ -43,7 +43,9 @@ public partial class ExecutablesSettingsDialog : Window
         int initialTabIndex = 0,
         bool autoCheckUpdatesOnLoad = false,
         AppUpdateService? updateService = null,
-        HotKeyTextService? quickTextsService = null)
+        HotKeyTextService? quickTextsService = null,
+        UpdateCheckResult? preloadedUpdateCheck = null,
+        bool autoApplyPreloadedUpdate = false)
     {
         InitializeComponent();
         LocalizedWindow.Attach(this);
@@ -61,13 +63,26 @@ public partial class ExecutablesSettingsDialog : Window
         LoadCurrentValues();
         _loadingPreferences = false;
 
+        if (preloadedUpdateCheck is { Success: true, IsUpdateAvailable: true })
+        {
+            _latestUpdateCheck = preloadedUpdateCheck;
+            UpdateStatusTextBlock.Visibility = Visibility.Visible;
+            UpdateStatusTextBlock.Text =
+                $"Versão instalada: v{preloadedUpdateCheck.InstalledVersion}  →  Disponível: v{preloadedUpdateCheck.AvailableVersion}";
+            ApplyUpdateButton.Visibility = Visibility.Visible;
+        }
+
         Loaded += (_, _) =>
         {
             SyncStartWithWindowsCheckFromOwnerOrRegistry();
             RefreshShortcutsTabUI();
         };
 
-        if (autoCheckUpdatesOnLoad)
+        if (autoApplyPreloadedUpdate && preloadedUpdateCheck is { Success: true, IsUpdateAvailable: true })
+        {
+            Loaded += async (_, _) => await ExecuteApplyUpdateFlowAsync(confirmWithUser: false);
+        }
+        else if (autoCheckUpdatesOnLoad)
         {
             Loaded += async (_, _) => await TriggerUpdateCheckAsync(showMessageBox: true);
         }
@@ -157,6 +172,7 @@ public partial class ExecutablesSettingsDialog : Window
         RevealSecondsBox.Text = s.PasswordRevealSeconds.ToString();
 
         PrioritizeWindowsStartupCheck.IsChecked = s.PrioritizeWindowsStartup;
+        AutoCheckUpdatesOnStartupCheck.IsChecked = s.AutoCheckUpdatesOnStartup;
         MinimizeToSystemTrayCheck.IsChecked = s.MinimizeToSystemTray;
         StartMinimizedToTrayCheck.IsChecked = s.StartMinimizedToTrayOnWindowsStartup;
         OpenStartupWebsitesCheck.IsChecked = s.OpenStartupWebsites;
@@ -701,6 +717,7 @@ public partial class ExecutablesSettingsDialog : Window
 
         s.RegisterRdpCredentialsInWindowsVault = RegisterRdpVaultCheck.IsChecked == true;
         s.ShowRdpSessionOverlayBadge = ShowRdpOverlayBadgeCheck.IsChecked == true;
+        s.AutoCheckUpdatesOnStartup = AutoCheckUpdatesOnStartupCheck.IsChecked == true;
         s.MinimizeToSystemTray = MinimizeToSystemTrayCheck.IsChecked == true;
         s.StartMinimizedToTrayOnWindowsStartup = s.MinimizeToSystemTray && StartMinimizedToTrayCheck.IsChecked == true;
         s.OpenStartupWebsites = OpenStartupWebsitesCheck.IsChecked == true;

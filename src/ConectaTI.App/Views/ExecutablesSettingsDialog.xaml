@@ -116,6 +116,10 @@
                                 <TextBlock TextWrapping="Wrap" Text="{loc:Loc TextA4F3AB73BFA2}"
                                            FontSize="{DynamicResource Font12}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,8"/>
 
+                                <CheckBox x:Name="AutoCheckUpdatesOnStartupCheck"
+                                          Content="{loc:Loc TextB071A707D22C}"
+                                          Margin="0,0,0,8"/>
+
                                 <TextBlock x:Name="UpdateStatusTextBlock"
                                            TextWrapping="Wrap"
                                            FontSize="{DynamicResource Font12_5}"

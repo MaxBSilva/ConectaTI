@@ -156,6 +156,13 @@ public sealed record UpdateApplyResult(
     string Message,
     string? ErrorDetails = null);
 
+public enum UpdatePromptDecision
+{
+    RemindLater = 0,
+    UpdateNow = 1,
+    SkipThisVersion = 2
+}
+
 /// <summary>
 /// Serviço de consulta, validação criptográfica (autenticidade + SHA-256 + cabeçalho PE) e aplicação
 /// transacional de atualizações do conjunto ConectaTI + HotKeyText a partir de MaxBSilva/ConectaTI.
@@ -166,6 +173,33 @@ public sealed class AppUpdateService
     public const string OfficialRepositoryUrl = "https://github.com/MaxBSilva/ConectaTI";
     public const string OfficialReleasesLatestApiUrl = "https://api.github.com/repos/MaxBSilva/ConectaTI/releases/latest";
     public const string UpToDateMessage = "Você já está na versão mais recente";
+
+    /// <summary>
+    /// Determina se o popup automático de "Nova versão disponível" deve ser exibido ao usuário
+    /// na abertura do aplicativo, respeitando a preferência de verificação automática e a versão
+    /// eventualmente ignorada pelo usuário.
+    /// </summary>
+    public static bool ShouldPromptForUpdate(UpdateCheckResult? result, Models.AppSettings? settings)
+    {
+        if (result is null || !result.Success || !result.IsUpdateAvailable)
+            return false;
+
+        var available = NormalizeVersionString(result.AvailableVersion);
+        if (string.IsNullOrWhiteSpace(available) || available == "0.0.0")
+            return false;
+
+        if (settings is { AutoCheckUpdatesOnStartup: false })
+            return false;
+
+        if (settings is not null && !string.IsNullOrWhiteSpace(settings.DismissedUpdateVersion))
+        {
+            var dismissed = NormalizeVersionString(settings.DismissedUpdateVersion);
+            if (!string.IsNullOrWhiteSpace(dismissed) && CompareVersions(available, dismissed) <= 0)
+                return false;
+        }
+
+        return true;
+    }
 
     private static readonly string[] ProhibitedUserDataEntries =
     [

@@ -35,6 +35,10 @@ public class AppSettings
     public string MasterPasswordSaltBase64 { get; set; } = string.Empty;
     public string MasterPasswordVerifierBase64 { get; set; } = string.Empty;
 
+    // Verificação automática silenciosa de atualizações ao iniciar (popup de nova versão disponível)
+    public bool AutoCheckUpdatesOnStartup { get; set; } = true;
+    public string DismissedUpdateVersion { get; set; } = string.Empty;
+
     // Inicialização com o Windows, priorização no logon, bandeja e até 3 sites automáticos
     public bool PrioritizeWindowsStartup { get; set; }
     public bool MinimizeToSystemTray { get; set; }

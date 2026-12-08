@@ -14,7 +14,9 @@ using ConectaTI.App.Services;
 using ConectaTI.App.Services.Diagnostics;
 using ConectaTI.App.Services.ImportExport;
 using ConectaTI.App.Services.Launchers;
+using ConectaTI.App.Services.Updates;
 using ConectaTI.App.ViewModels;
+using ConectaTI.App.Views;
 using Xunit;
 
 namespace ConectaTI.Tests;
@@ -394,6 +396,126 @@ public sealed class PreReleaseEnhancementsTests : IDisposable
         var trayRecents = h.Vm.GetTrayRecentConnections();
         Assert.Equal(2, trayRecents.Count);
     }
+
+    [Fact]
+    public void StartupUpdatePrompt_ShouldPromptLogic_RespectsPreferenceAndDismissedVersion()
+    {
+        var available = new UpdateCheckResult(
+            Success: true,
+            IsUpdateAvailable: true,
+            InstalledVersion: "2.2.0",
+            AvailableVersion: "2.3.0",
+            InstalledHotKeyTextVersion: "2.2.0",
+            AvailableHotKeyTextVersion: "2.3.0",
+            StatusMessage: "Nova versão disponível",
+            ReleaseNotes: "- Inicialização acelerada\n- Badge WTS");
+
+        var upToDate = available with { IsUpdateAvailable = false, AvailableVersion = "2.2.0" };
+        var failed = available with { Success = false, IsUpdateAvailable = false, ErrorMessage = "Offline" };
+
+        var settings = new AppSettings { AutoCheckUpdatesOnStartup = true, DismissedUpdateVersion = string.Empty };
+
+        Assert.False(AppUpdateService.ShouldPromptForUpdate(null, settings));
+        Assert.False(AppUpdateService.ShouldPromptForUpdate(upToDate, settings));
+        Assert.False(AppUpdateService.ShouldPromptForUpdate(failed, settings));
+        Assert.True(AppUpdateService.ShouldPromptForUpdate(available, settings));
+
+        // Desabilitado nas configurações
+        settings.AutoCheckUpdatesOnStartup = false;
+        Assert.False(AppUpdateService.ShouldPromptForUpdate(available, settings));
+
+        // Reabilitado, porém versão v2.3.0 ignorada
+        settings.AutoCheckUpdatesOnStartup = true;
+        settings.DismissedUpdateVersion = "v2.3.0";
+        Assert.False(AppUpdateService.ShouldPromptForUpdate(available, settings));
+
+        // Quando surgir versão ainda mais recente (2.4.0), volta a alertar
+        var newer = available with { AvailableVersion = "2.4.0" };
+        Assert.True(AppUpdateService.ShouldPromptForUpdate(newer, settings));
+    }
+
+    [Fact]
+    public Task StartupUpdatePopup_HandlesOfflineSilently_PersistsDismissedVersion_AndConstructsDialog()
+        => StaTest.RunAsync(async () =>
+        {
+            var h = CreateHarness();
+            await h.Vm.InitializeAsync(seedDemoIfEmpty: false);
+
+            var window = new MainWindow(h.Vm);
+            try
+            {
+                var v230 = new UpdateCheckResult(
+                    Success: true,
+                    IsUpdateAvailable: true,
+                    InstalledVersion: "2.2.0",
+                    AvailableVersion: "2.3.0",
+                    InstalledHotKeyTextVersion: "2.2.0",
+                    AvailableHotKeyTextVersion: "2.3.0",
+                    StatusMessage: "Nova versão disponível",
+                    ReleaseNotes: "Melhorias de inicialização e bandeja.");
+
+                // 1) Construção do popup temático sem erros em STA
+                var dialog = new UpdateAvailableDialog(v230);
+                Assert.Equal(UpdatePromptDecision.RemindLater, dialog.Decision);
+
+                // 2) Falha de rede/exceção na checagem é silenciada sem interromper a UI
+                var promptCalls = 0;
+                var offlineDecision = await window.CheckForUpdatesSilentlyOnStartupAsync(
+                    checkerOverride: _ => throw new InvalidOperationException("Sem conexão"),
+                    initialDelay: TimeSpan.Zero,
+                    promptOverride: _ =>
+                    {
+                        promptCalls++;
+                        return UpdatePromptDecision.RemindLater;
+                    });
+                Assert.Null(offlineDecision);
+                Assert.Equal(0, promptCalls);
+
+                // 3) "Ignorar esta versão" persiste DismissedUpdateVersion e suprime novo alerta para v2.3.0
+                var skipDecision = await window.CheckForUpdatesSilentlyOnStartupAsync(
+                    checkerOverride: _ => Task.FromResult(v230),
+                    initialDelay: TimeSpan.Zero,
+                    promptOverride: _ =>
+                    {
+                        promptCalls++;
+                        return UpdatePromptDecision.SkipThisVersion;
+                    });
+                Assert.Equal(UpdatePromptDecision.SkipThisVersion, skipDecision);
+                Assert.Equal(1, promptCalls);
+                Assert.Equal("2.3.0", h.Settings.Current.DismissedUpdateVersion);
+
+                var reloadedSettings = new SettingsService(h.Paths, h.Logger).Load();
+                Assert.Equal("2.3.0", reloadedSettings.DismissedUpdateVersion);
+
+                var suppressed = await window.CheckForUpdatesSilentlyOnStartupAsync(
+                    checkerOverride: _ => Task.FromResult(v230),
+                    initialDelay: TimeSpan.Zero,
+                    promptOverride: _ =>
+                    {
+                        promptCalls++;
+                        return UpdatePromptDecision.UpdateNow;
+                    });
+                Assert.Null(suppressed);
+                Assert.Equal(1, promptCalls);
+
+                // 4) Nova versão v2.4.0 volta a acionar o popup normalmente
+                var v240 = v230 with { AvailableVersion = "2.4.0" };
+                var newerDecision = await window.CheckForUpdatesSilentlyOnStartupAsync(
+                    checkerOverride: _ => Task.FromResult(v240),
+                    initialDelay: TimeSpan.Zero,
+                    promptOverride: _ =>
+                    {
+                        promptCalls++;
+                        return UpdatePromptDecision.RemindLater;
+                    });
+                Assert.Equal(UpdatePromptDecision.RemindLater, newerDecision);
+                Assert.Equal(2, promptCalls);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
 
     private static void RaiseKeyDown(UIElement target, Key key)
     {

@@ -28,6 +28,9 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _updateSignalCts;
     private SystemTrayService? _systemTrayService;
     private bool _allowActualClose;
+    private bool _isWindowClosingOrClosed;
+    private UpdateCheckResult? _pendingStartupUpdateResult;
+    private bool _startupUpdateCheckStarted;
 
     public HotKeyTextService QuickTextsService => _quickTextsService;
     public bool IsQuickTextsPanelOpen { get; private set; }
@@ -183,6 +186,12 @@ public partial class MainWindow : Window
             if (shouldActivateQuickTextsDeferred)
                 _ = _quickTextsService.TryActivateShortcutsAsync();
             await _vm.VaultService.TryMigratePreviousVaultAsync();
+            if (Application.Current is App { IsIsolatedHost: false } &&
+                _vm.SettingsService.Current.AutoCheckUpdatesOnStartup &&
+                !Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--check-updates", StringComparison.OrdinalIgnoreCase)))
+            {
+                _ = CheckForUpdatesSilentlyOnStartupAsync();
+            }
         };
 
         _vm.PropertyChanged += (_, args) =>
@@ -251,10 +260,108 @@ public partial class MainWindow : Window
 
     public void OpenUpdatesCheckFromExternalTrigger()
     {
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-        Activate();
+        _pendingStartupUpdateResult = null;
+        if (!IsVisible || WindowState == WindowState.Minimized)
+            RestoreFromSystemTray();
+        else
+            Activate();
         OpenSettingsDialog(initialTabIndex: ExecutablesSettingsDialog.TabGeneralIndex, autoCheckUpdatesOnLoad: true);
+    }
+
+    /// <summary>
+    /// Consulta silenciosamente a última Release oficial em MaxBSilva/ConectaTI alguns segundos após a
+    /// abertura do aplicativo e apresenta o popup discreto de "Nova versão disponível" quando aplicável.
+    /// Falhas de rede/offline são silenciadas para não interromper o uso diário.
+    /// </summary>
+    public async Task<UpdatePromptDecision?> CheckForUpdatesSilentlyOnStartupAsync(
+        Func<CancellationToken, Task<UpdateCheckResult>>? checkerOverride = null,
+        TimeSpan? initialDelay = null,
+        Func<UpdateCheckResult, UpdatePromptDecision>? promptOverride = null)
+    {
+        if (_startupUpdateCheckStarted && checkerOverride is null)
+            return null;
+
+        _startupUpdateCheckStarted = true;
+        if (_isWindowClosingOrClosed || !_vm.SettingsService.Current.AutoCheckUpdatesOnStartup)
+            return null;
+
+        try
+        {
+            var delay = initialDelay ?? TimeSpan.FromSeconds(4);
+            if (delay > TimeSpan.Zero)
+                await Task.Delay(delay);
+
+            if (_isWindowClosingOrClosed)
+                return null;
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+            UpdateCheckResult result;
+            if (checkerOverride is not null)
+            {
+                result = await checkerOverride(cts.Token);
+            }
+            else
+            {
+                var service = new AppUpdateService();
+                result = await service.CheckForUpdatesAsync(cancellationToken: cts.Token);
+            }
+
+            if (_isWindowClosingOrClosed || !AppUpdateService.ShouldPromptForUpdate(result, _vm.SettingsService.Current))
+                return null;
+
+            // Se a janela iniciou oculta na bandeja do sistema, aguarda a restauração para exibir o popup
+            if (promptOverride is null && (!IsVisible || WindowState == WindowState.Minimized))
+            {
+                _pendingStartupUpdateResult = result;
+                return null;
+            }
+
+            return await Dispatcher.InvokeAsync(() => PresentUpdateAvailablePrompt(result, promptOverride));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private UpdatePromptDecision PresentUpdateAvailablePrompt(
+        UpdateCheckResult result,
+        Func<UpdateCheckResult, UpdatePromptDecision>? promptOverride = null)
+    {
+        if (_isWindowClosingOrClosed || !AppUpdateService.ShouldPromptForUpdate(result, _vm.SettingsService.Current))
+            return UpdatePromptDecision.RemindLater;
+
+        UpdatePromptDecision decision;
+        if (promptOverride is not null)
+        {
+            decision = promptOverride(result);
+        }
+        else
+        {
+            if (!IsLoaded)
+                return UpdatePromptDecision.RemindLater;
+
+            var dialog = new UpdateAvailableDialog(result) { Owner = this };
+            dialog.ShowDialog();
+            decision = dialog.Decision;
+        }
+
+        if (decision == UpdatePromptDecision.SkipThisVersion)
+        {
+            _vm.SettingsService.Current.DismissedUpdateVersion =
+                AppUpdateService.NormalizeVersionString(result.AvailableVersion);
+            _vm.SettingsService.Save();
+        }
+        else if (decision == UpdatePromptDecision.UpdateNow && promptOverride is null)
+        {
+            OpenSettingsDialog(
+                initialTabIndex: ExecutablesSettingsDialog.TabGeneralIndex,
+                autoCheckUpdatesOnLoad: false,
+                preloadedUpdateCheck: result,
+                autoApplyPreloadedUpdate: true);
+        }
+
+        return decision;
     }
 
     private void QuickTextsCheckUpdatesButton_Click(object sender, RoutedEventArgs e)
@@ -1421,7 +1528,11 @@ public partial class MainWindow : Window
         OpenSettingsDialog(initialTabIndex: ExecutablesSettingsDialog.TabGeneralIndex);
     }
 
-    private async void OpenSettingsDialog(int initialTabIndex, bool autoCheckUpdatesOnLoad = false)
+    private async void OpenSettingsDialog(
+        int initialTabIndex,
+        bool autoCheckUpdatesOnLoad = false,
+        UpdateCheckResult? preloadedUpdateCheck = null,
+        bool autoApplyPreloadedUpdate = false)
     {
         var dlg = new ExecutablesSettingsDialog(
             _vm.SettingsService,
@@ -1429,7 +1540,9 @@ public partial class MainWindow : Window
             _vm,
             initialTabIndex,
             autoCheckUpdatesOnLoad,
-            quickTextsService: _quickTextsService)
+            quickTextsService: _quickTextsService,
+            preloadedUpdateCheck: preloadedUpdateCheck,
+            autoApplyPreloadedUpdate: autoApplyPreloadedUpdate)
         {
             Owner = this
         };
@@ -1491,6 +1604,13 @@ public partial class MainWindow : Window
             WindowState = WindowState.Normal;
         Activate();
         Focus();
+
+        if (_pendingStartupUpdateResult is { } pendingUpdate)
+        {
+            _pendingStartupUpdateResult = null;
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                PresentUpdateAvailablePrompt(pendingUpdate)));
+        }
     }
 
     private ContextMenu BuildTrayContextMenu()
@@ -1585,6 +1705,9 @@ public partial class MainWindow : Window
                 return;
             }
         }
+
+        _isWindowClosingOrClosed = true;
+        _pendingStartupUpdateResult = null;
 
         try
         {

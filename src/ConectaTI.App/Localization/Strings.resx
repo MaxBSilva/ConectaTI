@@ -2755,4 +2755,34 @@ Esta ação não poderá ser desfeita.
   <data name="TextE11377BCA62D" xml:space="preserve">
     <value>Inicialização com o Windows</value>
   </data>
+  <data name="TextB68B3273C7E1" xml:space="preserve">
+    <value>ConectaTI — Nova versão disponível</value>
+  </data>
+  <data name="TextF8CCFD36534E" xml:space="preserve">
+    <value>Nova versão disponível!</value>
+  </data>
+  <data name="TextF48B406AEC03" xml:space="preserve">
+    <value>Há uma atualização oficial disponível para o ConectaTI em MaxBSilva/ConectaTI.</value>
+  </data>
+  <data name="Text90DB3A1AA937" xml:space="preserve">
+    <value>Versão instalada: v{0}</value>
+  </data>
+  <data name="Text6B8C115877F7" xml:space="preserve">
+    <value>Nova versão: v{0}</value>
+  </data>
+  <data name="Text4C43DE97F9EE" xml:space="preserve">
+    <value>Novidades desta versão:</value>
+  </data>
+  <data name="Text800AC1649BF9" xml:space="preserve">
+    <value>Seus acessos, credenciais, configurações, backups e textos rápidos serão preservados automaticamente.</value>
+  </data>
+  <data name="Text17D13D732364" xml:space="preserve">
+    <value>Lembrar depois</value>
+  </data>
+  <data name="TextA437D898442B" xml:space="preserve">
+    <value>Ignorar esta versão</value>
+  </data>
+  <data name="TextB071A707D22C" xml:space="preserve">
+    <value>Avisar automaticamente quando houver nova versão disponível ao iniciar</value>
+  </data>
 </root>

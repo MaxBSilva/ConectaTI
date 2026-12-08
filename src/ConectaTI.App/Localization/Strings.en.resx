@@ -2755,4 +2755,34 @@ This action cannot be undone.
   <data name="TextE11377BCA62D" xml:space="preserve">
     <value>Start with Windows</value>
   </data>
+  <data name="TextB68B3273C7E1" xml:space="preserve">
+    <value>ConectaTI — New version available</value>
+  </data>
+  <data name="TextF8CCFD36534E" xml:space="preserve">
+    <value>New version available!</value>
+  </data>
+  <data name="TextF48B406AEC03" xml:space="preserve">
+    <value>An official update is available for ConectaTI on MaxBSilva/ConectaTI.</value>
+  </data>
+  <data name="Text90DB3A1AA937" xml:space="preserve">
+    <value>Installed version: v{0}</value>
+  </data>
+  <data name="Text6B8C115877F7" xml:space="preserve">
+    <value>New version: v{0}</value>
+  </data>
+  <data name="Text4C43DE97F9EE" xml:space="preserve">
+    <value>What's new in this version:</value>
+  </data>
+  <data name="Text800AC1649BF9" xml:space="preserve">
+    <value>Your connections, credentials, settings, backups, and quick texts will be preserved automatically.</value>
+  </data>
+  <data name="Text17D13D732364" xml:space="preserve">
+    <value>Remind me later</value>
+  </data>
+  <data name="TextA437D898442B" xml:space="preserve">
+    <value>Skip this version</value>
+  </data>
+  <data name="TextB071A707D22C" xml:space="preserve">
+    <value>Automatically notify when a new version is available at startup</value>
+  </data>
 </root>
