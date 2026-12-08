@@ -19,6 +19,12 @@ public partial class App : Application
         if (IsIsolatedHost) return;
         base.OnStartup(e);
 
+        if (WindowsStartupPriorityService.TryHandleHelperCommand(e.Args, out var startupHelperExitCode))
+        {
+            Shutdown(startupHelperExitCode);
+            return;
+        }
+
         if (Array.IndexOf(e.Args, "--rollback-update") >= 0)
         {
             var ok = AppUpdateService.RestorePreviousInstallation(AppContext.BaseDirectory, string.Empty, out var err);
@@ -71,7 +77,8 @@ public partial class App : Application
         logger.Info("Startup", $"Iniciando ConectaTI v{typeof(App).Assembly.GetName().Version}...");
 
         // Migração segura e consistente de bases legadas (%LOCALAPPDATA%\ConectaTI\conectati.db)
-        if (explicitDataDirectory == null) DatabaseMigrationManager.EnsureDatabaseMigrated(paths, logger);
+        if (explicitDataDirectory == null)
+            await Task.Run(() => DatabaseMigrationManager.EnsureDatabaseMigrated(paths, logger));
 
         DispatcherUnhandledException += (_, args) =>
         {
@@ -86,8 +93,8 @@ public partial class App : Application
 
         var settingsService = new SettingsService(paths, logger);
         var settings = settingsService.Load();
-        ExternalClientDetector.AutoPopulateMissingPaths(settings);
-        settingsService.Save();
+        if (ExternalClientDetector.EnsureDefaultMstscPath(settings))
+            settingsService.Save();
 
         LocalizationService.Current.SetLanguage(settings.Language);
         ViewPreferencesService.Apply(settings);
@@ -95,7 +102,7 @@ public partial class App : Application
 
         var repository = new SqliteRepository(paths, logger);
         var vaultService = new CredentialVaultService(settingsService, repository, logger);
-        _sessionVault=vaultService;
+        _sessionVault = vaultService;
         var clipboardService = new ClipboardService(logger);
         var launcherService = new ConnectionLauncherService(paths, settingsService, repository, vaultService, logger);
         var importExportService = new ImportExportService(repository, vaultService, logger);
@@ -117,16 +124,37 @@ public partial class App : Application
 
         var mainWindow = new MainWindow(mainVm);
         MainWindow = mainWindow;
-        mainWindow.Show();
+        RdpSessionWindowTracker.Shared.Configure(mainWindow.Dispatcher, () => settingsService.Current.ShowRdpSessionOverlayBadge);
 
-        if (explicitDataDirectory == null)
+        var isWindowsStartup = StartupWebsitesService.IsWindowsStartupInvocation(e.Args);
+        if (isWindowsStartup && settings.MinimizeToSystemTray && settings.StartMinimizedToTrayOnWindowsStartup)
         {
-            HotKeyTextService.UpgradeStartupCommandIfPresent();
-            if (StartupWebsitesService.IsWindowsStartupInvocation(e.Args) && settings.OpenStartupWebsites)
-            {
-                StartupWebsitesService.LaunchConfiguredWebsites(settings, logger);
-            }
+            mainWindow.StartMinimizedToTray();
         }
+        else
+        {
+            mainWindow.Show();
+        }
+
+        // Tarefas pós-abertura fora do caminho crítico da interface
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (ExternalClientDetector.AutoPopulateMissingPaths(settings))
+                    settingsService.Save();
+            }
+            catch { }
+
+            if (explicitDataDirectory == null)
+            {
+                HotKeyTextService.UpgradeStartupCommandIfPresent();
+                if (isWindowsStartup && settings.OpenStartupWebsites)
+                {
+                    StartupWebsitesService.LaunchConfiguredWebsites(settings, logger);
+                }
+            }
+        });
 
         if (Array.IndexOf(e.Args, "--check-updates") >= 0)
         {
@@ -137,6 +165,11 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _sessionVault?.Lock();
+        try
+        {
+            RdpSessionWindowTracker.Shared.Dispose();
+        }
+        catch { }
         try
         {
             WindowsCredentialVaultInterop.CleanupAllManagedRdpCredentials();

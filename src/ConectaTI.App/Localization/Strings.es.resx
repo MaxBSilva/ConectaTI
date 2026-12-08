@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -2318,106 +2318,441 @@ Se desactivó la contraseña maestra.</value>
   <data name="TextED3C21462AC6" xml:space="preserve">
     <value>No se pudo probar la conexión.</value>
   </data>
+  <data name="Text3BBF2C614563" xml:space="preserve">
+    <value>Más ▾</value>
+  </data>
+  <data name="Text01581BD379D3" xml:space="preserve">
+    <value>Más acciones de la barra superior</value>
+  </data>
+  <data name="Text5519670C5987" xml:space="preserve">
+    <value>Atajos de teclado (F1)</value>
+  </data>
+  <data name="Text9A3430032BDC" xml:space="preserve">
+    <value>Configuración (Ctrl+, / F1)</value>
+  </data>
+  <data name="Text4F30B1F869E5" xml:space="preserve">
+    <value>Atajos</value>
+  </data>
+  <data name="Text806793D4CA28" xml:space="preserve">
+    <value>Acerca de y diagnóstico</value>
+  </data>
+  <data name="TextDD4B58997665" xml:space="preserve">
+    <value>Se aplica de inmediato</value>
+  </data>
+  <data name="Text0C7F48135A18" xml:space="preserve">
+    <value>Se aplica al hacer clic en Guardar</value>
+  </data>
+  <data name="Text93B273F94DA3" xml:space="preserve">
+    <value>Vista previa inmediata; se confirma al Guardar</value>
+  </data>
+  <data name="TextB242768B4424" xml:space="preserve">
+    <value>El tamaño de fuente y la densidad de la interfaz funcionan como preferencias independientes.</value>
+  </data>
+  <data name="Text0B6358F3B7D3" xml:space="preserve">
+    <value>Atajos de Teclado y Navegación</value>
+  </data>
+  <data name="Text9818D4913D2F" xml:space="preserve">
+    <value>Los siguientes atajos agilizan el uso diario sin sobrescribir los comandos estándar de edición de texto (Ctrl+C, Ctrl+V, Ctrl+Z). Enter inicia la conexión solo cuando la lista tiene el foco.</value>
+  </data>
+  <data name="TextE78E18F47D77" xml:space="preserve">
+    <value>Acerca de ConectaTI</value>
+  </data>
+  <data name="Text95BB7D70C7E1" xml:space="preserve">
+    <value>Versión 1.8.0 — Gestor portátil de conexiones remotas para soporte de TI (.NET 10 WPF Windows x64).</value>
+  </data>
+  <data name="TextECB2A7108060" xml:space="preserve">
+    <value>Ventana principal</value>
+  </data>
+  <data name="TextB4B81CAB9456" xml:space="preserve">
+    <value>Crea un nuevo borrador en memoria y enfoca el campo Nombre.</value>
+  </data>
+  <data name="Text3093CC4C41EA" xml:space="preserve">
+    <value>Guarda explícitamente los datos y la intención de contraseña del acceso actual.</value>
+  </data>
+  <data name="Text6F1C032F1709" xml:space="preserve">
+    <value>Buscar conexión</value>
+  </data>
+  <data name="Text55B211F8A431" xml:space="preserve">
+    <value>Enfoca el campo Buscar y selecciona el filtro actual.</value>
+  </data>
+  <data name="Text24CD51AF14EC" xml:space="preserve">
+    <value>Enfocar nombre de la conexión</value>
+  </data>
+  <data name="TextD53815EB1DFA" xml:space="preserve">
+    <value>Lista o formulario</value>
+  </data>
+  <data name="Text2869D166CD1D" xml:space="preserve">
+    <value>Mueve el foco directamente al campo Nombre del acceso en edición.</value>
+  </data>
+  <data name="Text2DF74278E51A" xml:space="preserve">
+    <value>Abrir Configuración</value>
+  </data>
+  <data name="Text87838EFE1E34" xml:space="preserve">
+    <value>Abre la ventana de Configuración de la aplicación.</value>
+  </data>
+  <data name="Text21B25DB150D9" xml:space="preserve">
+    <value>Consultar atajos</value>
+  </data>
+  <data name="Text26D4BC868DFE" xml:space="preserve">
+    <value>Abre directamente la pestaña Atajos en Configuración.</value>
+  </data>
+  <data name="Text12724437177D" xml:space="preserve">
+    <value>Lista de accesos</value>
+  </data>
+  <data name="TextFD751FBE085E" xml:space="preserve">
+    <value>Inicia la conexión seleccionada (no se activa durante la edición de campos).</value>
+  </data>
+  <data name="Text410259CCC245" xml:space="preserve">
+    <value>Navegar por los acessos</value>
+  </data>
+  <data name="Text3F6D9915414F" xml:space="preserve">
+    <value>Mueve un elemento visible a la vez manteniendo selección, foco y desplazamiento sincronizados.</value>
+  </data>
+  <data name="Text1A9D5AFF520F" xml:space="preserve">
+    <value>Búsqueda incremental</value>
+  </data>
+  <data name="Text51011A09B754" xml:space="preserve">
+    <value>Localiza rápidamente por nombre al escribir con la lista enfocada.</value>
+  </data>
+  <data name="Text18A463FC9859" xml:space="preserve">
+    <value>Limpiar búsqueda / Cerrar</value>
+  </data>
+  <data name="Text63D65E508183" xml:space="preserve">
+    <value>Búsqueda, lista o diálogos</value>
+  </data>
+  <data name="Text192CD0FE4180" xml:space="preserve">
+    <value>Limpia el filtro cuando el cuadro de búsqueda tiene el foco, finaliza la búsqueda incremental o cierra diálogos sin borrar borradores.</value>
+  </data>
+  <data name="TextFA96454FF584" xml:space="preserve">
+    <value>Navegar entre controles</value>
+  </data>
+  <data name="Text50666FD81AC5" xml:space="preserve">
+    <value>Todas las ventanas</value>
+  </data>
+  <data name="TextE8DD4FE01C74" xml:space="preserve">
+    <value>Recorre comandos, filtros, lista y campos en orden lógico con foco visible.</value>
+  </data>
+  <data name="Text46E6638C8237" xml:space="preserve">
+    <value>Activos</value>
+  </data>
+  <data name="Text11995DC6D958" xml:space="preserve">
+    <value>Inactivos</value>
+  </data>
+  <data name="TextE765CE3080E6" xml:space="preserve">
+    <value>Mostrar todos los accesos (activos e inactivos)</value>
+  </data>
+  <data name="TextB5E3F368C3BC" xml:space="preserve">
+    <value>Mostrar solo accesos activos</value>
+  </data>
+  <data name="Text89F016F41CBB" xml:space="preserve">
+    <value>Mostrar solo accesos inactivos</value>
+  </data>
+  <data name="Text355332EAE5A9" xml:space="preserve">
+    <value>cambiar el filtro de estado</value>
+  </data>
+  <data name="TextAE29611184C1" xml:space="preserve">
+    <value>Textos rápidos</value>
+  </data>
+  <data name="TextC61ED4CDBFAA" xml:space="preserve">
+    <value>Abrir administrador de Textos rápidos (HotKeyText — Scroll Lock)</value>
+  </data>
+  <data name="Text2A2A2B8CE89E" xml:space="preserve">
+    <value>Buscar actualizaciones</value>
+  </data>
+  <data name="Text6301AB1ABF1F" xml:space="preserve">
+    <value>Actualizar ahora</value>
+  </data>
+  <data name="Text5C3A3964A895" xml:space="preserve">
+    <value>Ya está en la versión más reciente</value>
+  </data>
+  <data name="Text284C050CDFEC" xml:space="preserve">
+    <value>Actualizaciones del conjunto (ConectaTI + HotKeyText)</value>
+  </data>
+  <data name="TextA4F3AB73BFA2" xml:space="preserve">
+    <value>Origen exclusivo: MaxBSilva/ConectaTI. Verifica la última Release estable, valida autenticidad e integridad (SHA-256) y preserva base de datos, credenciales, configuraciones, copias de seguridad y textos rápidos.</value>
+  </data>
+  <data name="TextEB780EFF17CA" xml:space="preserve">
+    <value>HotKeyText v1.3.0 — Atajo rápido de textos vía Scroll Lock (código fuente original por Vinícius da Veiga en viniciusdaveigaa/HotKeyText, integrado y compilado en ConectaTI).</value>
+  </data>
+  <data name="TextEDFCC7E87CB1" xml:space="preserve">
+    <value>Restaurar versión anterior</value>
+  </data>
+  <data name="TextD777C3638E29" xml:space="preserve">
+    <value>Scroll Lock - versión {0}</value>
+  </data>
+  <data name="Text0C642BC97FEE" xml:space="preserve">
+    <value>Copiar datos de acceso</value>
+  </data>
+  <data name="Text84A9AD23B007" xml:space="preserve">
+    <value>Copiar Contraseña</value>
+  </data>
+  <data name="TextCF8AE51FE56B" xml:space="preserve">
+    <value>Copiar usuario y dominio formateados</value>
+  </data>
+  <data name="TextA31BAC5D484E" xml:space="preserve">
+    <value>Copiar contraseña almacenada de esta credencial</value>
+  </data>
+  <data name="TextBDDCE79F9036" xml:space="preserve">
+    <value>Copia nombre, usuario/dominio, contraseña guardada y notas de la credencial</value>
+  </data>
+  <data name="Text44FCB12C4897" xml:space="preserve">
+    <value>Credencial</value>
+  </data>
+  <data name="Text12EFB3934092" xml:space="preserve">
+    <value>Ningún usuario informado en esta credencial.</value>
+  </data>
+  <data name="TextC7519A63BC88" xml:space="preserve">
+    <value>Usuario copiado.</value>
+  </data>
+  <data name="TextC2F0149D8B23" xml:space="preserve">
+    <value>No fue posible acceder al portapapeles.</value>
+  </data>
+  <data name="Text15274CB26AF4" xml:space="preserve">
+    <value>Contraseña copiada (limpieza automática en {0}s).</value>
+  </data>
+  <data name="TextE4ADEB170A1A" xml:space="preserve">
+    <value>Ninguna información completada para copiar.</value>
+  </data>
+  <data name="TextFC55ACA8F617" xml:space="preserve">
+    <value>Datos de acceso copiados (limpieza automática en {0}s).</value>
+  </data>
+  <data name="TextA5D10589B96B" xml:space="preserve">
+    <value>Datos de acceso copiados.</value>
+  </data>
+  <data name="Text1A4CB168ACCF" xml:space="preserve">
+    <value>Inicio con Windows y sitios automáticos</value>
+  </data>
+  <data name="Text233441F77C68" xml:space="preserve">
+    <value>Inicia junto con Windows y abre hasta 3 sitios en el navegador predeterminado (ej.: mesa de ayuda, monitoreo o portal interno).</value>
+  </data>
+  <data name="TextD4281ADAC641" xml:space="preserve">
+    <value>Iniciar ConectaTI junto con Windows</value>
+  </data>
+  <data name="Text84DECD6AD6C4" xml:space="preserve">
+    <value>Abrir automáticamente los sitios de abajo al iniciar Windows</value>
+  </data>
+  <data name="TextACBD26C13DD7" xml:space="preserve">
+    <value>Sitio 1</value>
+  </data>
+  <data name="TextDF8496D3FCBF" xml:space="preserve">
+    <value>Sitio 2</value>
+  </data>
+  <data name="TextD5C4E50ADDE9" xml:space="preserve">
+    <value>Sitio 3</value>
+  </data>
+  <data name="TextE51D940F5D3B" xml:space="preserve">
+    <value>Ej.: https://soporte.empresa.com</value>
+  </data>
+  <data name="Text110D350991CB" xml:space="preserve">
+    <value>Ej.: https://monitoreo.empresa.com</value>
+  </data>
+  <data name="Text3E5D0C87475E" xml:space="preserve">
+    <value>Ej.: https://intranet.empresa.com</value>
+  </data>
+  <data name="Text8ACC529B96F8" xml:space="preserve">
+    <value>Abrir sitios ahora</value>
+  </data>
+  <data name="TextA46949E2E9B7" xml:space="preserve">
+    <value>La dirección ingresada en el Sitio {0} no es una URL HTTP/HTTPS válida.</value>
+  </data>
+  <data name="Text3C5A21884BAE" xml:space="preserve">
+    <value>Ingrese al menos un sitio (Sitio 1 a 3) para abrir en el navegador.</value>
+  </data>
+  <data name="Text30A62C460C88" xml:space="preserve">
+    <value>{0} sitio(s) abierto(s) en el navegador predeterminado.</value>
+  </data>
+  <data name="Text4549473EDDE7" xml:space="preserve">
+    <value>Restaurar predeterminados</value>
+  </data>
+  <data name="TextE3193131D44A" xml:space="preserve">
+    <value>Restaura todos los atajos configurables al valor predeterminado original</value>
+  </data>
+  <data name="Text0758C00E6EA0" xml:space="preserve">
+    <value>Predeterminado</value>
+  </data>
+  <data name="TextFB9843DB7123" xml:space="preserve">
+    <value>Restaurar atajo predeterminado</value>
+  </data>
+  <data name="Text64A9F8E77C6A" xml:space="preserve">
+    <value>Tecla para abrir Textos rápidos</value>
+  </data>
+  <data name="Text738C4A51E37C" xml:space="preserve">
+    <value>Presione una tecla dedicada (ej.: Scroll Lock, Pause, Insert, F8–F12) o combinación con Ctrl/Alt (ej.: Ctrl+Espacio).</value>
+  </data>
+  <data name="Text589F01A36BD9" xml:space="preserve">
+    <value>Tecla de apertura:</value>
+  </data>
+  <data name="Text966A3E719813" xml:space="preserve">
+    <value>Haga clic y presione la nueva tecla o combinación</value>
+  </data>
+  <data name="Text6C4AABABAB72" xml:space="preserve">
+    <value>{0} - versión {1}</value>
+  </data>
+  <data name="TextDDDBABD62B67" xml:space="preserve">
+    <value>Textos rápidos ({0})</value>
+  </data>
+  <data name="Text3DC601082287" xml:space="preserve">
+    <value>Panel de Textos rápidos abierto ({0} y atajos activos en el proceso de ConectaTI).</value>
+  </data>
+  <data name="Text7851B0AEC749" xml:space="preserve">
+    <value>Panel de Textos rápidos contraído ({0} y los atajos continúan activos).</value>
+  </data>
+  <data name="Text04DFCBA5F2A3" xml:space="preserve">
+    <value>Atajo restaurado al valor predeterminado.</value>
+  </data>
+  <data name="Text6AA54C3BDD92" xml:space="preserve">
+    <value>Los atajos estándar de edición (Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+Z) están reservados.</value>
+  </data>
+  <data name="Text2115C3BE9893" xml:space="preserve">
+    <value>Use F1–F12 o combine la tecla con Ctrl o Alt (ej.: Ctrl+Shift+N).</value>
+  </data>
+  <data name="TextCA5871768F59" xml:space="preserve">
+    <value>El atajo '{0}' ya está en uso por '{1}'.</value>
+  </data>
+  <data name="TextB499EE57074A" xml:space="preserve">
+    <value>Atajo actualizado a {0}.</value>
+  </data>
+  <data name="TextA62B7CBD14CD" xml:space="preserve">
+    <value>Todos los atajos fueron restaurados al valor predeterminado.</value>
+  </data>
+  <data name="Text62A7C768E9E7" xml:space="preserve">
+    <value>Use una tecla dedicada (Scroll Lock, Pause, Insert, F1–F12) o combine con Ctrl/Alt (ej.: Ctrl+Espacio).</value>
+  </data>
+  <data name="Text1467CB51BB23" xml:space="preserve">
+    <value>Tecla de apertura de Textos rápidos definida como {0}.</value>
+  </data>
+  <data name="Text5A2E134FD61F" xml:space="preserve">
+    <value>Siempre visible</value>
+  </data>
+  <data name="Text06232A878EF3" xml:space="preserve">
+    <value>Abrir con</value>
+  </data>
+  <data name="Text719544864A6A" xml:space="preserve">
+    <value>PuTTY (SSH)</value>
+  </data>
+  <data name="Text50CA7AB36272" xml:space="preserve">
+    <value>OpenSSH (ssh.exe)</value>
+  </data>
+  <data name="Text69D532FE4973" xml:space="preserve">
+    <value>WinSCP (SFTP)</value>
+  </data>
+  <data name="TextC8ED1836DA69" xml:space="preserve">
+    <value>WinSCP (SCP)</value>
+  </data>
+  <data name="Text6A2B1A26AE86" xml:space="preserve">
+    <value>Redireccionamiento y barra (RDP)</value>
+  </data>
+  <data name="TextF45DCD14675A" xml:space="preserve">
+    <value>Portapapeles</value>
+  </data>
+  <data name="TextB09AD959D83A" xml:space="preserve">
+    <value>Unidades locales</value>
+  </data>
+  <data name="Text332D6D25F725" xml:space="preserve">
+    <value>Impresoras</value>
+  </data>
+  <data name="Text2EC45007AEF4" xml:space="preserve">
+    <value>Fijar barra de conexión</value>
+  </data>
+  <data name="Text5BC581BACAFD" xml:space="preserve">
+    <value>Priorizar inicio al iniciar sesión en Windows (Programador de tareas)</value>
+  </data>
+  <data name="Text79D6EAB9A187" xml:space="preserve">
+    <value>Minimizar / cerrar a la bandeja del sistema (mantiene Textos rápidos activos)</value>
+  </data>
+  <data name="Text9D8631B829AE" xml:space="preserve">
+    <value>Iniciar minimizado en la bandeja al abrir con Windows</value>
+  </data>
+  <data name="TextF258D08DA7D9" xml:space="preserve">
+    <value>Mostrar etiqueta discreta con el nombre de la conexión en sesiones WTS/RDP a pantalla completa</value>
+  </data>
+  <data name="TextCF2EDA105631" xml:space="preserve">
+    <value>Modo de inicio actual: {0}</value>
+  </data>
+  <data name="Text32D2A043EE01" xml:space="preserve">
+    <value>Activo — Prioritario (Programador de tareas, sin retraso del Explorador)</value>
+  </data>
+  <data name="Text60977C656800" xml:space="preserve">
+    <value>Activo — Estándar (Registro de Windows)</value>
+  </data>
+  <data name="TextF47DFDE9CB6F" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="TextF13875DE5FE4" xml:space="preserve">
+    <value>Inicio automático con Windows desactivado.</value>
+  </data>
+  <data name="Text1C99694516E9" xml:space="preserve">
+    <value>Inicio automático configurado en modo estándar (Registro de Windows).</value>
+  </data>
+  <data name="Text8FB4038C7D00" xml:space="preserve">
+    <value>Inicio prioritario activado en el Programador de tareas (sin retraso del Explorador de Windows).</value>
+  </data>
+  <data name="TextCBB87FD62EB4" xml:space="preserve">
+    <value>No se pudo registrar la tarea prioritaria (permiso cancelado o restringido). Se mantuvo el inicio estándar mediante el Registro de Windows.</value>
+  </data>
+  <data name="Text318655237B8F" xml:space="preserve">
+    <value>Conexión a Escritorio remoto</value>
+  </data>
+  <data name="Text72E30E8DAC65" xml:space="preserve">
+    <value>Eliminar acceso(s)</value>
+  </data>
+  <data name="Text51BB51E869DE" xml:space="preserve">
+    <value>Mueve los accesos seleccionados a la Papelera o los elimina permanentemente en la Papelera, solicitando siempre confirmación.</value>
+  </data>
+  <data name="Text2AB580844399" xml:space="preserve">
+    <value>... y {0} más.</value>
+  </data>
+  <data name="TextB1C504847B4F" xml:space="preserve">
+    <value>¿Realmente desea eliminar permanentemente los {0} accesos seleccionados?
+Esta acción no se puede deshacer.
 
-  <data name="Text3BBF2C614563" xml:space="preserve"><value>Más ▾</value></data>
-  <data name="Text01581BD379D3" xml:space="preserve"><value>Más acciones de la barra superior</value></data>
-  <data name="Text5519670C5987" xml:space="preserve"><value>Atajos de teclado (F1)</value></data>
-  <data name="Text9A3430032BDC" xml:space="preserve"><value>Configuración (Ctrl+, / F1)</value></data>
-  <data name="Text4F30B1F869E5" xml:space="preserve"><value>Atajos</value></data>
-  <data name="Text806793D4CA28" xml:space="preserve"><value>Acerca de y diagnóstico</value></data>
-  <data name="TextDD4B58997665" xml:space="preserve"><value>Se aplica de inmediato</value></data>
-  <data name="Text0C7F48135A18" xml:space="preserve"><value>Se aplica al hacer clic en Guardar</value></data>
-  <data name="Text93B273F94DA3" xml:space="preserve"><value>Vista previa inmediata; se confirma al Guardar</value></data>
-  <data name="TextB242768B4424" xml:space="preserve"><value>El tamaño de fuente y la densidad de la interfaz funcionan como preferencias independientes.</value></data>
-  <data name="Text0B6358F3B7D3" xml:space="preserve"><value>Atajos de Teclado y Navegación</value></data>
-  <data name="Text9818D4913D2F" xml:space="preserve"><value>Los siguientes atajos agilizan el uso diario sin sobrescribir los comandos estándar de edición de texto (Ctrl+C, Ctrl+V, Ctrl+Z). Enter inicia la conexión solo cuando la lista tiene el foco.</value></data>
-  <data name="TextE78E18F47D77" xml:space="preserve"><value>Acerca de ConectaTI</value></data>
-  <data name="Text95BB7D70C7E1" xml:space="preserve"><value>Versión 1.8.0 — Gestor portátil de conexiones remotas para soporte de TI (.NET 10 WPF Windows x64).</value></data>
-  <data name="TextECB2A7108060" xml:space="preserve"><value>Ventana principal</value></data>
-  <data name="TextB4B81CAB9456" xml:space="preserve"><value>Crea un nuevo borrador en memoria y enfoca el campo Nombre.</value></data>
-  <data name="Text3093CC4C41EA" xml:space="preserve"><value>Guarda explícitamente los datos y la intención de contraseña del acceso actual.</value></data>
-  <data name="Text6F1C032F1709" xml:space="preserve"><value>Buscar conexión</value></data>
-  <data name="Text55B211F8A431" xml:space="preserve"><value>Enfoca el campo Buscar y selecciona el filtro actual.</value></data>
-  <data name="Text24CD51AF14EC" xml:space="preserve"><value>Enfocar nombre de la conexión</value></data>
-  <data name="TextD53815EB1DFA" xml:space="preserve"><value>Lista o formulario</value></data>
-  <data name="Text2869D166CD1D" xml:space="preserve"><value>Mueve el foco directamente al campo Nombre del acceso en edición.</value></data>
-  <data name="Text2DF74278E51A" xml:space="preserve"><value>Abrir Configuración</value></data>
-  <data name="Text87838EFE1E34" xml:space="preserve"><value>Abre la ventana de Configuración de la aplicación.</value></data>
-  <data name="Text21B25DB150D9" xml:space="preserve"><value>Consultar atajos</value></data>
-  <data name="Text26D4BC868DFE" xml:space="preserve"><value>Abre directamente la pestaña Atajos en Configuración.</value></data>
-  <data name="Text12724437177D" xml:space="preserve"><value>Lista de accesos</value></data>
-  <data name="TextFD751FBE085E" xml:space="preserve"><value>Inicia la conexión seleccionada (no se activa durante la edición de campos).</value></data>
-  <data name="Text410259CCC245" xml:space="preserve"><value>Navegar por los acessos</value></data>
-  <data name="Text3F6D9915414F" xml:space="preserve"><value>Mueve un elemento visible a la vez manteniendo selección, foco y desplazamiento sincronizados.</value></data>
-  <data name="Text1A9D5AFF520F" xml:space="preserve"><value>Búsqueda incremental</value></data>
-  <data name="Text51011A09B754" xml:space="preserve"><value>Localiza rápidamente por nombre al escribir con la lista enfocada.</value></data>
-  <data name="Text18A463FC9859" xml:space="preserve"><value>Limpiar búsqueda / Cerrar</value></data>
-  <data name="Text63D65E508183" xml:space="preserve"><value>Búsqueda, lista o diálogos</value></data>
-  <data name="Text192CD0FE4180" xml:space="preserve"><value>Limpia el filtro cuando el cuadro de búsqueda tiene el foco, finaliza la búsqueda incremental o cierra diálogos sin borrar borradores.</value></data>
-  <data name="TextFA96454FF584" xml:space="preserve"><value>Navegar entre controles</value></data>
-  <data name="Text50666FD81AC5" xml:space="preserve"><value>Todas las ventanas</value></data>
-  <data name="TextE8DD4FE01C74" xml:space="preserve"><value>Recorre comandos, filtros, lista y campos en orden lógico con foco visible.</value></data>
-  <data name="Text46E6638C8237" xml:space="preserve"><value>Activos</value></data>
-  <data name="Text11995DC6D958" xml:space="preserve"><value>Inactivos</value></data>
-  <data name="TextE765CE3080E6" xml:space="preserve"><value>Mostrar todos los accesos (activos e inactivos)</value></data>
-  <data name="TextB5E3F368C3BC" xml:space="preserve"><value>Mostrar solo accesos activos</value></data>
-  <data name="Text89F016F41CBB" xml:space="preserve"><value>Mostrar solo accesos inactivos</value></data>
-  <data name="Text355332EAE5A9" xml:space="preserve"><value>cambiar el filtro de estado</value></data>
-  <data name="TextAE29611184C1" xml:space="preserve"><value>Textos rápidos</value></data>
-  <data name="TextC61ED4CDBFAA" xml:space="preserve"><value>Abrir administrador de Textos rápidos (HotKeyText — Scroll Lock)</value></data>
-  <data name="Text2A2A2B8CE89E" xml:space="preserve"><value>Buscar actualizaciones</value></data>
-  <data name="Text6301AB1ABF1F" xml:space="preserve"><value>Actualizar ahora</value></data>
-  <data name="Text5C3A3964A895" xml:space="preserve"><value>Ya está en la versión más reciente</value></data>
-  <data name="Text284C050CDFEC" xml:space="preserve"><value>Actualizaciones del conjunto (ConectaTI + HotKeyText)</value></data>
-  <data name="TextA4F3AB73BFA2" xml:space="preserve"><value>Origen exclusivo: MaxBSilva/ConectaTI. Verifica la última Release estable, valida autenticidad e integridad (SHA-256) y preserva base de datos, credenciales, configuraciones, copias de seguridad y textos rápidos.</value></data>
-  <data name="TextEB780EFF17CA" xml:space="preserve"><value>HotKeyText v1.3.0 — Atajo rápido de textos vía Scroll Lock (código fuente original por Vinícius da Veiga en viniciusdaveigaa/HotKeyText, integrado y compilado en ConectaTI).</value></data>
-  <data name="TextEDFCC7E87CB1" xml:space="preserve"><value>Restaurar versión anterior</value></data>
-  <data name="TextD777C3638E29" xml:space="preserve"><value>Scroll Lock - versión {0}</value></data>
-  <data name="Text0C642BC97FEE" xml:space="preserve"><value>Copiar datos de acceso</value></data>
-  <data name="Text84A9AD23B007" xml:space="preserve"><value>Copiar Contraseña</value></data>
-  <data name="TextCF8AE51FE56B" xml:space="preserve"><value>Copiar usuario y dominio formateados</value></data>
-  <data name="TextA31BAC5D484E" xml:space="preserve"><value>Copiar contraseña almacenada de esta credencial</value></data>
-  <data name="TextBDDCE79F9036" xml:space="preserve"><value>Copia nombre, usuario/dominio, contraseña guardada y notas de la credencial</value></data>
-  <data name="Text44FCB12C4897" xml:space="preserve"><value>Credencial</value></data>
-  <data name="Text12EFB3934092" xml:space="preserve"><value>Ningún usuario informado en esta credencial.</value></data>
-  <data name="TextC7519A63BC88" xml:space="preserve"><value>Usuario copiado.</value></data>
-  <data name="TextC2F0149D8B23" xml:space="preserve"><value>No fue posible acceder al portapapeles.</value></data>
-  <data name="Text15274CB26AF4" xml:space="preserve"><value>Contraseña copiada (limpieza automática en {0}s).</value></data>
-  <data name="TextE4ADEB170A1A" xml:space="preserve"><value>Ninguna información completada para copiar.</value></data>
-  <data name="TextFC55ACA8F617" xml:space="preserve"><value>Datos de acceso copiados (limpieza automática en {0}s).</value></data>
-  <data name="TextA5D10589B96B" xml:space="preserve"><value>Datos de acceso copiados.</value></data>
-  <data name="Text1A4CB168ACCF" xml:space="preserve"><value>Inicio con Windows y sitios automáticos</value></data>
-  <data name="Text233441F77C68" xml:space="preserve"><value>Inicia junto con Windows y abre hasta 3 sitios en el navegador predeterminado (ej.: mesa de ayuda, monitoreo o portal interno).</value></data>
-  <data name="TextD4281ADAC641" xml:space="preserve"><value>Iniciar ConectaTI junto con Windows</value></data>
-  <data name="Text84DECD6AD6C4" xml:space="preserve"><value>Abrir automáticamente los sitios de abajo al iniciar Windows</value></data>
-  <data name="TextACBD26C13DD7" xml:space="preserve"><value>Sitio 1</value></data>
-  <data name="TextDF8496D3FCBF" xml:space="preserve"><value>Sitio 2</value></data>
-  <data name="TextD5C4E50ADDE9" xml:space="preserve"><value>Sitio 3</value></data>
-  <data name="TextE51D940F5D3B" xml:space="preserve"><value>Ej.: https://soporte.empresa.com</value></data>
-  <data name="Text110D350991CB" xml:space="preserve"><value>Ej.: https://monitoreo.empresa.com</value></data>
-  <data name="Text3E5D0C87475E" xml:space="preserve"><value>Ej.: https://intranet.empresa.com</value></data>
-  <data name="Text8ACC529B96F8" xml:space="preserve"><value>Abrir sitios ahora</value></data>
-  <data name="TextA46949E2E9B7" xml:space="preserve"><value>La dirección ingresada en el Sitio {0} no es una URL HTTP/HTTPS válida.</value></data>
-  <data name="Text3C5A21884BAE" xml:space="preserve"><value>Ingrese al menos un sitio (Sitio 1 a 3) para abrir en el navegador.</value></data>
-  <data name="Text30A62C460C88" xml:space="preserve"><value>{0} sitio(s) abierto(s) en el navegador predeterminado.</value></data>
-  <data name="Text4549473EDDE7" xml:space="preserve"><value>Restaurar predeterminados</value></data>
-  <data name="TextE3193131D44A" xml:space="preserve"><value>Restaura todos los atajos configurables al valor predeterminado original</value></data>
-  <data name="Text0758C00E6EA0" xml:space="preserve"><value>Predeterminado</value></data>
-  <data name="TextFB9843DB7123" xml:space="preserve"><value>Restaurar atajo predeterminado</value></data>
-  <data name="Text64A9F8E77C6A" xml:space="preserve"><value>Tecla para abrir Textos rápidos</value></data>
-  <data name="Text738C4A51E37C" xml:space="preserve"><value>Presione una tecla dedicada (ej.: Scroll Lock, Pause, Insert, F8–F12) o combinación con Ctrl/Alt (ej.: Ctrl+Espacio).</value></data>
-  <data name="Text589F01A36BD9" xml:space="preserve"><value>Tecla de apertura:</value></data>
-  <data name="Text966A3E719813" xml:space="preserve"><value>Haga clic y presione la nueva tecla o combinación</value></data>
-  <data name="Text6C4AABABAB72" xml:space="preserve"><value>{0} - versión {1}</value></data>
-  <data name="TextDDDBABD62B67" xml:space="preserve"><value>Textos rápidos ({0})</value></data>
-  <data name="Text3DC601082287" xml:space="preserve"><value>Panel de Textos rápidos abierto ({0} y atajos activos en el proceso de ConectaTI).</value></data>
-  <data name="Text7851B0AEC749" xml:space="preserve"><value>Panel de Textos rápidos contraído ({0} y los atajos continúan activos).</value></data>
-  <data name="Text04DFCBA5F2A3" xml:space="preserve"><value>Atajo restaurado al valor predeterminado.</value></data>
-  <data name="Text6AA54C3BDD92" xml:space="preserve"><value>Los atajos estándar de edición (Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A, Ctrl+Z) están reservados.</value></data>
-  <data name="Text2115C3BE9893" xml:space="preserve"><value>Use F1–F12 o combine la tecla con Ctrl o Alt (ej.: Ctrl+Shift+N).</value></data>
-  <data name="TextCA5871768F59" xml:space="preserve"><value>El atajo '{0}' ya está en uso por '{1}'.</value></data>
-  <data name="TextB499EE57074A" xml:space="preserve"><value>Atajo actualizado a {0}.</value></data>
-  <data name="TextA62B7CBD14CD" xml:space="preserve"><value>Todos los atajos fueron restaurados al valor predeterminado.</value></data>
-  <data name="Text62A7C768E9E7" xml:space="preserve"><value>Use una tecla dedicada (Scroll Lock, Pause, Insert, F1–F12) o combine con Ctrl/Alt (ej.: Ctrl+Espacio).</value></data>
-  <data name="Text1467CB51BB23" xml:space="preserve"><value>Tecla de apertura de Textos rápidos definida como {0}.</value></data>
+{1}</value>
+  </data>
+  <data name="Text641ABB97EE70" xml:space="preserve">
+    <value>¿Desea mover los {0} accesos seleccionados a la Papelera?
+
+{1}</value>
+  </data>
+  <data name="TextBB2B905F1A3D" xml:space="preserve">
+    <value>{0} conexiones eliminadas permanentemente.</value>
+  </data>
+  <data name="TextA98A42B23CB9" xml:space="preserve">
+    <value>{0} conexiones movidas a la Papelera.</value>
+  </data>
+  <data name="Text92C0B705D25C" xml:space="preserve">
+    <value>Conectar múltiples accesos</value>
+  </data>
+  <data name="Text46C2D6B7FDF2" xml:space="preserve">
+    <value>¿Desea abrir {0} sesiones remotas al mismo tiempo?</value>
+  </data>
+  <data name="Text022CD9B22565" xml:space="preserve">
+    <value>{0} de {1} conexiones iniciadas.</value>
+  </data>
+  <data name="Text9FCFA5227776" xml:space="preserve">
+    <value>{0} de {1} conexiones iniciadas ({2} fallo(s)).</value>
+  </data>
+  <data name="TextA0CF56EBBD37" xml:space="preserve">
+    <value>Abrir ConectaTI</value>
+  </data>
+  <data name="Text0AA3F3C24EE2" xml:space="preserve">
+    <value>★ Favoritos</value>
+  </data>
+  <data name="Text041687D07B32" xml:space="preserve">
+    <value>Sin favoritos activos</value>
+  </data>
+  <data name="Text78D81E3BAB17" xml:space="preserve">
+    <value>Sin accesos recientes</value>
+  </data>
+  <data name="TextA141FDFE7BE5" xml:space="preserve">
+    <value>Salir de ConectaTI</value>
+  </data>
+  <data name="Text8A9A01FF638B" xml:space="preserve">
+    <value>ConectaTI minimizado en la bandeja del sistema (Textos rápidos siguen activos).</value>
+  </data>
+  <data name="TextDB95E697E9A1" xml:space="preserve">
+    <value>Guarde el nuevo registro antes de conectar.</value>
+  </data>
+  <data name="TextE11377BCA62D" xml:space="preserve">
+    <value>Inicio con Windows</value>
+  </data>
 </root>

@@ -54,7 +54,7 @@ try {
         -p:Version=$releaseVersion `
         -p:PublishSingleFile=true `
         -p:IncludeNativeLibrariesForSelfExtract=true `
-        -p:EnableCompressionInSingleFile=true `
+        -p:PublishReadyToRun=true `
         -p:DebugType=None `
         -p:DebugSymbols=false `
         -o $destination

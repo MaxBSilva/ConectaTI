@@ -30,7 +30,7 @@ public sealed class Evolution180Tests : IDisposable
             {
                 LocalizationService.Current.SetLanguage(lang);
                 var items = KeyboardShortcutsCatalog.GetAll();
-                Assert.Equal(11, items.Count);
+                Assert.Equal(12, items.Count);
                 Assert.Contains(items, i => i.Shortcut == "Ctrl+N");
                 Assert.Contains(items, i => i.Shortcut == "Ctrl+S");
                 Assert.Contains(items, i => i.Shortcut == "Ctrl+F");
@@ -38,6 +38,7 @@ public sealed class Evolution180Tests : IDisposable
                 Assert.Contains(items, i => i.Shortcut == "F2");
                 Assert.Contains(items, i => i.Shortcut == "Ctrl+,");
                 Assert.Contains(items, i => i.Shortcut == "Enter");
+                Assert.Contains(items, i => i.Shortcut == "Delete");
                 Assert.Contains(items, i => i.Shortcut == "Esc");
 
                 foreach (var item in items)

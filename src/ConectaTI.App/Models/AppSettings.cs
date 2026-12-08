@@ -22,6 +22,9 @@ public class AppSettings
     // Integração opcional do RDP com o Gerenciador de Credenciais do Windows (TERMSRV/host)
     public bool RegisterRdpCredentialsInWindowsVault { get; set; } = true;
 
+    // Etiqueta flutuante discreta na tela inteira do MSTSC (mostra nome e ambiente da sessão WTS)
+    public bool ShowRdpSessionOverlayBadge { get; set; } = true;
+
     // Segurança, Bloqueio e Área de Transferência
     public int AutoLockIdleMinutes { get; set; } = 10;
     public int ClipboardClearSeconds { get; set; } = 30;
@@ -32,7 +35,11 @@ public class AppSettings
     public string MasterPasswordSaltBase64 { get; set; } = string.Empty;
     public string MasterPasswordVerifierBase64 { get; set; } = string.Empty;
 
-    // Inicialização com o Windows e até 3 sites automáticos no navegador padrão
+    // Inicialização com o Windows, priorização no logon, bandeja e até 3 sites automáticos
+    public bool PrioritizeWindowsStartup { get; set; }
+    public bool MinimizeToSystemTray { get; set; }
+    public bool StartMinimizedToTrayOnWindowsStartup { get; set; }
+    public bool AlwaysOnTop { get; set; }
     public bool OpenStartupWebsites { get; set; } = true;
     public string StartupWebsite1 { get; set; } = string.Empty;
     public string StartupWebsite2 { get; set; } = string.Empty;

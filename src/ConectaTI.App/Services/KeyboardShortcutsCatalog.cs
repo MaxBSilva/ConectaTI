@@ -60,7 +60,7 @@ public static class KeyboardShortcutsCatalog
 
     public static IReadOnlyList<KeyboardShortcutItem> GetAll(AppSettings? settings = null)
     {
-        var list = new List<KeyboardShortcutItem>(11);
+        var list = new List<KeyboardShortcutItem>(12);
 
         foreach (var spec in ConfigurableSpecs)
         {
@@ -76,6 +76,7 @@ public static class KeyboardShortcutsCatalog
         }
 
         list.Add(new("Enter", L.Text("Conectar"), L.Text("Lista de acessos"), L.Text("Inicia a conexão selecionada (não dispara durante a edição de campos).")));
+        list.Add(new("Delete", L.Text("Excluir acesso(s)"), L.Text("Lista de acessos"), L.Text("Move o(s) acesso(s) selecionado(s) para a Lixeira ou exclui definitivamente na Lixeira, sempre solicitando confirmação.")));
         list.Add(new("↑ / ↓", L.Text("Navegar pelos acessos"), L.Text("Lista de acessos"), L.Text("Move um item visível por vez mantendo seleção, foco e rolagem sincronizados.")));
         list.Add(new("A–Z / 0–9", L.Text("Busca incremental"), L.Text("Lista de acessos"), L.Text("Localiza rapidamente pelo nome ao digitar com a lista em foco.")));
         list.Add(new("Esc", L.Text("Limpar busca / Fechar"), L.Text("Busca, lista ou diálogos"), L.Text("Limpa o filtro quando a caixa de busca está em foco, encerra a busca incremental ou fecha diálogos sem apagar rascunhos.")));

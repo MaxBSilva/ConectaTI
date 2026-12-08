@@ -83,6 +83,10 @@
 
                                 <CheckBox x:Name="RegisterRdpVaultCheck"
                                           Content="{loc:Loc Text6B93836F2497}"
+                                          Margin="0,0,0,6"/>
+
+                                <CheckBox x:Name="ShowRdpOverlayBadgeCheck"
+                                          Content="{loc:Loc TextF258D08DA7D9}"
                                           Margin="0,0,0,2"/>
                             </StackPanel>
                         </Border>
@@ -160,7 +164,27 @@
 
                                 <CheckBox x:Name="StartWithWindowsSettingsCheck"
                                           Content="{loc:Loc TextD4281ADAC641}"
+                                          Click="StartupOptionsCheck_Changed"
                                           Margin="0,0,0,6"/>
+
+                                <CheckBox x:Name="PrioritizeWindowsStartupCheck"
+                                          Content="{loc:Loc Text5BC581BACAFD}"
+                                          Margin="20,0,0,4"/>
+
+                                <TextBlock x:Name="StartupModeStatusText"
+                                           TextWrapping="Wrap"
+                                           FontSize="{DynamicResource Font11}"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           Margin="20,0,0,8"/>
+
+                                <CheckBox x:Name="MinimizeToSystemTrayCheck"
+                                          Content="{loc:Loc Text79D6EAB9A187}"
+                                          Click="StartupOptionsCheck_Changed"
+                                          Margin="0,0,0,6"/>
+
+                                <CheckBox x:Name="StartMinimizedToTrayCheck"
+                                          Content="{loc:Loc Text9D8631B829AE}"
+                                          Margin="20,0,0,8"/>
 
                                 <CheckBox x:Name="OpenStartupWebsitesCheck"
                                           Content="{loc:Loc Text84DECD6AD6C4}"

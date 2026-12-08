@@ -148,6 +148,7 @@
                             <ContextMenu x:Name="TopOverflowMenu">
                                 <MenuItem Header="{loc:Loc TextAE29611184C1}" Click="QuickTextsButton_Click"/>
                                 <MenuItem x:Name="MenuToggleThemeItem" Header="{loc:Loc Text04F9F0A78DBE}" Command="{Binding ToggleThemeCommand}" ToolTip="{Binding ThemeToggleToolTip}"/>
+                                <MenuItem x:Name="MenuAlwaysOnTopItem" Header="{loc:Loc Text5A2E134FD61F}" IsCheckable="True" Click="ToggleAlwaysOnTop_Click"/>
                                 <Separator/>
                                 <MenuItem Header="{loc:Loc Text7A379B5A9C3F}" Click="ImportRdp_Click"/>
                                 <MenuItem Header="{loc:Loc Text3B11819721B7}" Click="BatchEdit_Click" IsEnabled="{Binding CanBatchEdit}"/>
@@ -421,6 +422,14 @@
                     <ListBox.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="{loc:Loc Text3B0B0FDFE2E3}" Click="MenuConnect_Click" Visibility="{Binding IsNotTrashMode, Converter={StaticResource BoolToVis}}"/>
+                            <MenuItem Header="{loc:Loc Text06232A878EF3}" Visibility="{Binding IsNotTrashMode, Converter={StaticResource BoolToVis}}">
+                                <MenuItem Header="{loc:Loc TextF094D2273F29}" Click="MenuOpenWithRdp_Click"/>
+                                <MenuItem Header="{loc:Loc Text719544864A6A}" Click="MenuOpenWithPutty_Click"/>
+                                <MenuItem Header="{loc:Loc Text50CA7AB36272}" Click="MenuOpenWithOpenSsh_Click"/>
+                                <MenuItem Header="{loc:Loc Text69D532FE4973}" Click="MenuOpenWithWinScpSftp_Click"/>
+                                <MenuItem Header="{loc:Loc TextC8ED1836DA69}" Click="MenuOpenWithWinScpScp_Click"/>
+                                <MenuItem Header="{loc:Loc TextE41A2B6503B0}" Click="MenuOpenWithVnc_Click"/>
+                            </MenuItem>
                             <MenuItem Header="{loc:Loc Text88F77287CBDB}" Click="MenuDuplicate_Click" Visibility="{Binding IsNotTrashMode, Converter={StaticResource BoolToVis}}"/>
                             <MenuItem Header="{loc:Loc Text8B19518FF49B}" Click="MenuDelete_Click" Visibility="{Binding IsNotTrashMode, Converter={StaticResource BoolToVis}}"/>
                             <MenuItem Header="{loc:Loc TextD222A8EA2FB8}" Click="MenuRestore_Click" Visibility="{Binding IsTrashMode, Converter={StaticResource BoolToVis}}"/>
@@ -1058,6 +1067,13 @@
                                             <CheckBox Content="{loc:Loc TextCDD35DEA1EE3}" IsChecked="{Binding EditingEntry.RdpFullScreen, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,4"/>
                                             <CheckBox Content="{loc:Loc Text101BBBFD9127}" IsChecked="{Binding EditingEntry.RdpUseMultimon, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,4"/>
                                             <CheckBox Content="{loc:Loc Text2E55394916E0}" IsChecked="{Binding EditingEntry.RdpAdminSession, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
+                                        </WrapPanel>
+                                        <TextBlock TextWrapping="Wrap" Text="{loc:Loc Text6A2B1A26AE86}" FontSize="{DynamicResource Font11}" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,4"/>
+                                        <WrapPanel Margin="0,0,0,6">
+                                            <CheckBox x:Name="RdpRedirectClipboardCheck" Content="{loc:Loc TextF45DCD14675A}" IsChecked="{Binding EditingEntry.RdpOptions.RedirectClipboard, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,4"/>
+                                            <CheckBox x:Name="RdpRedirectDrivesCheck" Content="{loc:Loc TextB09AD959D83A}" IsChecked="{Binding EditingEntry.RdpOptions.RedirectDrives, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,4"/>
+                                            <CheckBox x:Name="RdpRedirectPrintersCheck" Content="{loc:Loc Text332D6D25F725}" IsChecked="{Binding EditingEntry.RdpOptions.RedirectPrinters, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,4"/>
+                                            <CheckBox x:Name="RdpPinConnectionBarCheck" Content="{loc:Loc Text2EC45007AEF4}" IsChecked="{Binding EditingEntry.RdpOptions.PinConnectionBar, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
                                         </WrapPanel>
                                         <Grid IsEnabled="{Binding EditingEntry.RdpFullScreen, Converter={StaticResource InverseBool}}">
                                             <Grid.ColumnDefinitions>

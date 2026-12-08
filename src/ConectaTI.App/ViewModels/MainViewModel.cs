@@ -448,16 +448,20 @@ public partial class MainViewModel : ObservableObject
     {
         await Task.Run(_repository.InitializeAndMigrate);
         await _persistence.RecoverVaultCleanupAsync();
-        var existing = await _repository.GetAllConnectionsAsync();
-        if (existing.Count == 0 && seedDemoIfEmpty)
+
+        var all = await _repository.GetAllConnectionsAsync(includeDeleted: true);
+        var outsideCount = all.Count(c => !c.IsDeleted);
+        if (outsideCount == 0 && seedDemoIfEmpty)
         {
             var demo = SqliteRepository.CreateFictionalDemoConnections();
             await _repository.SaveConnectionsBatchAsync(demo);
-            existing = await _repository.GetAllConnectionsAsync();
+            all = await _repository.GetAllConnectionsAsync(includeDeleted: true);
             StatusMessage = L.Text("Dados fictícios carregados para teste.");
         }
 
-        await ReloadAllDataAsync(selectConnectionId: existing.FirstOrDefault()?.Id);
+        var credentials = await _repository.GetAllCredentialsAsync();
+        var firstActiveId = all.FirstOrDefault(c => !c.IsDeleted)?.Id;
+        await PublishLoadedDataAsync(all, credentials, selectConnectionId: firstActiveId);
     }
 
     public async Task ReloadAllDataAsync(string? selectConnectionId = null)
@@ -477,25 +481,47 @@ public partial class MainViewModel : ObservableObject
             var all = await _repository.GetAllConnectionsAsync(includeDeleted: true);
             var credentials = await _repository.GetAllCredentialsAsync();
             if (generation != _reloadGeneration || dataRevision != _dataRevision) return;
-            _connectionsOutsideTrash = all.Where(c => !c.IsDeleted).ToList();
-            _connectionsInTrash = all.Where(c => c.IsDeleted).ToList();
-            var previous = _suppressSelectionGuard;
-            _suppressSelectionGuard = true;
-            try
-            {
-                AvailableCredentials.Clear();
-                AvailableCredentials.Add(new SavedCredential { Id = string.Empty, Name = L.Text("(Nenhuma senha salva)") });
-                foreach (var credential in credentials) AvailableCredentials.Add(credential);
-                RefreshCountsAndNavigation();
-            }
-            finally { _suppressSelectionGuard = previous; }
-            ApplyFilterAndSort(editorGeneration == EditorGeneration ? selectConnectionId : null);
+            ApplyLoadedSnapshotOnUiThread(all, credentials, editorGeneration == EditorGeneration ? selectConnectionId : null);
         }
         catch (Exception ex)
         {
             _logger.Warn("Reload", $"Falha de leitura: {ex.GetType().Name}");
             StatusMessage = L.Text("Não foi possível atualizar a lista. Os dados já carregados foram mantidos.");
         }
+    }
+
+    private async Task PublishLoadedDataAsync(
+        List<ConnectionEntry> all,
+        List<SavedCredential> credentials,
+        string? selectConnectionId)
+    {
+        var dispatcher = _uiDispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+        {
+            await dispatcher.InvokeAsync(() => ApplyLoadedSnapshotOnUiThread(all, credentials, selectConnectionId));
+            return;
+        }
+        ApplyLoadedSnapshotOnUiThread(all, credentials, selectConnectionId);
+    }
+
+    private void ApplyLoadedSnapshotOnUiThread(
+        List<ConnectionEntry> all,
+        List<SavedCredential> credentials,
+        string? selectConnectionId)
+    {
+        _connectionsOutsideTrash = all.Where(c => !c.IsDeleted).ToList();
+        _connectionsInTrash = all.Where(c => c.IsDeleted).ToList();
+        var previous = _suppressSelectionGuard;
+        _suppressSelectionGuard = true;
+        try
+        {
+            AvailableCredentials.Clear();
+            AvailableCredentials.Add(new SavedCredential { Id = string.Empty, Name = L.Text("(Nenhuma senha salva)") });
+            foreach (var credential in credentials) AvailableCredentials.Add(credential);
+            RefreshCountsAndNavigation();
+        }
+        finally { _suppressSelectionGuard = previous; }
+        ApplyFilterAndSort(selectConnectionId);
     }
 
     private void RefreshCountsAndNavigation()
@@ -1105,48 +1131,115 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task DeleteConnectionAsync()
+    public Task DeleteConnectionAsync()
     {
         var target = SelectedConnection ?? EditingEntry;
-        if (target == null || string.IsNullOrWhiteSpace(target.Id))
+        return target == null || string.IsNullOrWhiteSpace(target.Id)
+            ? DeleteConnectionsAsync(Array.Empty<ConnectionEntry>())
+            : DeleteConnectionsAsync([target]);
+    }
+
+    public async Task DeleteConnectionsAsync(IReadOnlyList<ConnectionEntry> targets)
+    {
+        var validTargets = (targets ?? Array.Empty<ConnectionEntry>())
+            .Where(t => t != null && !string.IsNullOrWhiteSpace(t.Id))
+            .GroupBy(t => t.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+
+        if (validTargets.Count == 0)
         {
             StatusMessage = L.Text("Selecione uma conexão para excluir.");
             return;
         }
 
-        if (CurrentViewMode == ConnectionViewMode.Trash)
+        // Seleciona o vizinho mais próximo para manter navegação previsível após a remoção
+        var removingIds = validTargets.Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var visibleList = FilteredConnections.ToList();
+        string? nextSelectionId = null;
+        var firstRemovedIndex = visibleList.FindIndex(c => removingIds.Contains(c.Id));
+        if (firstRemovedIndex >= 0)
         {
-            if (ConfirmDeleteCallback != null)
+            nextSelectionId = visibleList.Skip(firstRemovedIndex + 1).FirstOrDefault(c => !removingIds.Contains(c.Id))?.Id
+                ?? visibleList.Take(firstRemovedIndex).LastOrDefault(c => !removingIds.Contains(c.Id))?.Id;
+        }
+
+        var isPermanent = CurrentViewMode == ConnectionViewMode.Trash;
+        if (ConfirmDeleteCallback != null)
+        {
+            string title;
+            string message;
+            if (validTargets.Count == 1)
             {
-                var confirmed = ConfirmDeleteCallback(
-                    L.Text("Excluir Definitivamente"),
-                    L.Format("Deseja realmente excluir permanentemente a conexão '{0}'?\nEsta ação não poderá ser desfeita.", (target.Name)));
-                if (!confirmed)
-                    return;
+                var single = validTargets[0];
+                if (isPermanent)
+                {
+                    title = L.Text("Excluir Definitivamente");
+                    message = L.Format("Deseja realmente excluir permanentemente a conexão '{0}'?\nEsta ação não poderá ser desfeita.", single.Name);
+                }
+                else
+                {
+                    title = L.Text("Mover para a Lixeira");
+                    message = L.Format("Deseja mover a conexão '{0}' para a lixeira?", single.Name);
+                }
+            }
+            else
+            {
+                const int maxPreviewNames = 5;
+                var previewLines = validTargets
+                    .Take(maxPreviewNames)
+                    .Select(c => $"• {c.Name}")
+                    .ToList();
+                if (validTargets.Count > maxPreviewNames)
+                    previewLines.Add(L.Format("... e mais {0}.", validTargets.Count - maxPreviewNames));
+                var listing = string.Join("\n", previewLines);
+
+                if (isPermanent)
+                {
+                    title = L.Text("Excluir Definitivamente");
+                    message = L.Format(
+                        "Deseja realmente excluir permanentemente os {0} acessos selecionados?\nEsta ação não poderá ser desfeita.\n\n{1}",
+                        validTargets.Count,
+                        listing);
+                }
+                else
+                {
+                    title = L.Text("Mover para a Lixeira");
+                    message = L.Format(
+                        "Deseja mover os {0} acessos selecionados para a lixeira?\n\n{1}",
+                        validTargets.Count,
+                        listing);
+                }
             }
 
-            IsEditing = false;
-            IsNewRecord = false;
-            await _repository.PermanentlyDeleteConnectionAsync(target.Id);
-            await ReloadAllDataAsync();
-            StatusMessage = L.Format("Conexão '{0}' excluída definitivamente.", (target.Name));
+            if (!ConfirmDeleteCallback(title, message))
+                return;
+        }
+
+        IsEditing = false;
+        IsNewRecord = false;
+
+        foreach (var item in validTargets)
+        {
+            if (isPermanent)
+                await _repository.PermanentlyDeleteConnectionAsync(item.Id);
+            else
+                await _repository.SoftDeleteConnectionAsync(item.Id);
+        }
+
+        await ReloadAllDataAsync(selectConnectionId: nextSelectionId);
+
+        if (validTargets.Count == 1)
+        {
+            StatusMessage = isPermanent
+                ? L.Format("Conexão '{0}' excluída definitivamente.", validTargets[0].Name)
+                : L.Format("Conexão '{0}' movida para a Lixeira.", validTargets[0].Name);
         }
         else
         {
-            if (ConfirmDeleteCallback != null)
-            {
-                var confirmed = ConfirmDeleteCallback(
-                    L.Text("Mover para a Lixeira"),
-                    L.Format("Deseja mover a conexão '{0}' para a lixeira?", (target.Name)));
-                if (!confirmed)
-                    return;
-            }
-
-            IsEditing = false;
-            IsNewRecord = false;
-            await _repository.SoftDeleteConnectionAsync(target.Id);
-            await ReloadAllDataAsync();
-            StatusMessage = L.Format("Conexão '{0}' movida para a Lixeira.", (target.Name));
+            StatusMessage = isPermanent
+                ? L.Format("{0} conexões excluídas definitivamente.", validTargets.Count)
+                : L.Format("{0} conexões movidas para a Lixeira.", validTargets.Count);
         }
     }
 
@@ -1246,6 +1339,165 @@ public partial class MainViewModel : ObservableObject
         RebuildNavigationAndClientFilters();
         ApplyFilterAndSort();
     }
+
+    public async Task ConnectByIdAsync(string connectionId)
+    {
+        if (string.IsNullOrWhiteSpace(connectionId))
+            return;
+
+        var target = await _repository.GetConnectionByIdAsync(connectionId);
+        if (target == null || target.IsDeleted)
+            return;
+
+        await LaunchPersistedTargetAsync(target, showErrorDialog: true);
+    }
+
+    public async Task<int> ConnectMultipleAsync(IReadOnlyList<ConnectionEntry> targets)
+    {
+        var validTargets = (targets ?? Array.Empty<ConnectionEntry>())
+            .Where(t => t != null && !string.IsNullOrWhiteSpace(t.Id))
+            .GroupBy(t => t.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+
+        if (validTargets.Count == 0)
+        {
+            StatusMessage = L.Text("Salve o novo cadastro antes de conectar.");
+            return 0;
+        }
+
+        if (validTargets.Count == 1)
+        {
+            var single = await _repository.GetConnectionByIdAsync(validTargets[0].Id);
+            if (single == null || single.IsDeleted) return 0;
+            return await LaunchPersistedTargetAsync(single, showErrorDialog: true) ? 1 : 0;
+        }
+
+        if (validTargets.Count > 5 && ConfirmDeleteCallback != null)
+        {
+            var confirmed = ConfirmDeleteCallback(
+                L.Text("Conectar múltiplos acessos"),
+                L.Format("Deseja abrir {0} sessões remotas ao mesmo tempo?", validTargets.Count));
+            if (!confirmed)
+                return 0;
+        }
+
+        var startedCount = 0;
+        var failedCount = 0;
+        foreach (var item in validTargets)
+        {
+            var persisted = await _repository.GetConnectionByIdAsync(item.Id);
+            if (persisted == null || persisted.IsDeleted)
+                continue;
+
+            var ok = await LaunchPersistedTargetAsync(persisted, showErrorDialog: false);
+            if (ok) startedCount++;
+            else failedCount++;
+        }
+
+        StatusMessage = failedCount == 0
+            ? L.Format("{0} de {1} conexões iniciadas.", startedCount, validTargets.Count)
+            : L.Format("{0} de {1} conexões iniciadas ({2} falha(s)).", startedCount, validTargets.Count, failedCount);
+        return startedCount;
+    }
+
+    /// <summary>
+    /// Abre o acesso persistido usando um protocolo/cliente alternativo (ex.: cadastro SSH aberto via WinSCP SFTP),
+    /// sem alterar nem salvar o registro original no banco ou no formulário de edição.
+    /// </summary>
+    public async Task<bool> ConnectWithProtocolOverrideAsync(
+        ConnectionEntry? source,
+        ConnectionProtocol overrideProtocol,
+        SshClientPreference? sshPreferenceOverride = null)
+    {
+        var id = source?.Id ?? SelectedConnection?.Id;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            StatusMessage = L.Text("Salve o novo cadastro antes de conectar.");
+            return false;
+        }
+
+        var persisted = await _repository.GetConnectionByIdAsync(id);
+        if (persisted == null || persisted.IsDeleted)
+            return false;
+
+        var clone = persisted.Clone();
+        var originalProtocol = clone.Protocol;
+        clone.Protocol = overrideProtocol;
+        if (sshPreferenceOverride.HasValue)
+            clone.SshClient = sshPreferenceOverride.Value;
+
+        var isSameTransportFamily =
+            (originalProtocol is ConnectionProtocol.Ssh or ConnectionProtocol.Sftp or ConnectionProtocol.Scp) &&
+            (overrideProtocol is ConnectionProtocol.Ssh or ConnectionProtocol.Sftp or ConnectionProtocol.Scp);
+
+        if (originalProtocol != overrideProtocol && !isSameTransportFamily)
+        {
+            clone.Port = GetDefaultPortForProtocol(overrideProtocol);
+        }
+
+        return await LaunchPersistedTargetAsync(clone, showErrorDialog: true);
+    }
+
+    public IReadOnlyList<ConnectionEntry> GetTrayFavoriteConnections(int maxCount = 10)
+        => _connectionsOutsideTrash
+            .Where(c => c.IsFavorite && c.IsActive)
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Take(Math.Max(1, maxCount))
+            .ToList();
+
+    public IReadOnlyList<ConnectionEntry> GetTrayRecentConnections(int maxCount = 5)
+        => _connectionsOutsideTrash
+            .Where(c => c.LastOpenedAtUtc.HasValue && c.IsActive)
+            .OrderByDescending(c => c.LastOpenedAtUtc)
+            .Take(Math.Max(1, maxCount))
+            .ToList();
+
+    private async Task<bool> LaunchPersistedTargetAsync(ConnectionEntry target, bool showErrorDialog)
+    {
+        var result = await _launcherService.LaunchAsync(target);
+        StatusMessage = result.StatusMessage;
+        SecurityBannerMessage = result.SecurityNotice;
+
+        if (!result.Started)
+        {
+            if (showErrorDialog)
+            {
+                if (result.IsMissingExecutable)
+                {
+                    ShowErrorDialogCallback?.Invoke(
+                        L.Text("Cliente Externo Ausente"),
+                        result.ErrorMessage + L.Text("\n\nUse o botão de Configurações (⚙) na barra superior para localizar o programa."));
+                    OpenExecutableSettingsCallback?.Invoke();
+                }
+                else
+                {
+                    ShowErrorDialogCallback?.Invoke(L.Text("Não foi possível iniciar o cliente"), result.ErrorMessage);
+                }
+            }
+            return false;
+        }
+
+        OnPropertyChanged(nameof(SelectedConnection));
+        var listed = _connectionsOutsideTrash.FirstOrDefault(c => c.Id == target.Id);
+        if (listed != null) listed.LastOpenedAtUtc = target.LastOpenedAtUtc;
+        if (EditingEntry.Id == target.Id) EditingEntry.LastOpenedAtUtc = target.LastOpenedAtUtc;
+        OnPropertyChanged(nameof(EditingEntry));
+        _dataRevision++;
+        RebuildNavigationAndClientFilters();
+        ApplyFilterAndSort();
+        return true;
+    }
+
+    private static int GetDefaultPortForProtocol(ConnectionProtocol protocol) => protocol switch
+    {
+        ConnectionProtocol.Rdp => 3389,
+        ConnectionProtocol.Ssh => 22,
+        ConnectionProtocol.Sftp => 22,
+        ConnectionProtocol.Scp => 22,
+        ConnectionProtocol.Vnc => 5900,
+        _ => 3389
+    };
 
     [RelayCommand]
     public async Task ToggleFavoriteAsync(ConnectionEntry? entry)

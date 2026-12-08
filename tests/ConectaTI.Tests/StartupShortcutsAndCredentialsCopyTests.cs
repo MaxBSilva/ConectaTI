@@ -95,7 +95,8 @@ public sealed class StartupShortcutsAndCredentialsCopyTests : IDisposable
         var s = settingsService.Load();
 
         var defaults = KeyboardShortcutsCatalog.GetAll(s);
-        Assert.Equal(11, defaults.Count);
+        Assert.Equal(12, defaults.Count);
+        Assert.Contains(defaults, item => item.Shortcut == "Delete");
         Assert.Equal("Ctrl+N", KeyboardShortcutsCatalog.GetEffectiveShortcut(s, KeyboardShortcutsCatalog.ActionNewConnection));
         Assert.Equal("Ctrl+S", KeyboardShortcutsCatalog.GetEffectiveShortcut(s, KeyboardShortcutsCatalog.ActionSaveConnection));
 

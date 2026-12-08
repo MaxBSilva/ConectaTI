@@ -248,6 +248,15 @@ public class ConnectionLauncherService
 
             var processId = _processRunner.Start(psi);
 
+            if (entry.Protocol == ConnectionProtocol.Rdp && processId is > 0 && _processRunner is SystemProcessRunner)
+            {
+                RdpSessionWindowTracker.Shared.TrackLaunchedSession(
+                    processId.Value,
+                    entry.Name,
+                    entry.Environment,
+                    plan.EffectiveEndpoint);
+            }
+
             var openedAt = DateTime.UtcNow;
             entry.LastOpenedAtUtc = openedAt;
             await _repository.MarkConnectionOpenedAsync(entry.Id, openedAt);

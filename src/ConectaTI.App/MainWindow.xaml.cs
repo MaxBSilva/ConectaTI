@@ -26,6 +26,8 @@ public partial class MainWindow : Window
     private IInputElement? _elementFocusedBeforeQuickTexts;
     private EventWaitHandle? _updateRequestSignal;
     private CancellationTokenSource? _updateSignalCts;
+    private SystemTrayService? _systemTrayService;
+    private bool _allowActualClose;
 
     public HotKeyTextService QuickTextsService => _quickTextsService;
     public bool IsQuickTextsPanelOpen { get; private set; }
@@ -79,13 +81,15 @@ public partial class MainWindow : Window
         _vm = viewModel;
         DataContext = _vm;
 
+        var shouldActivateQuickTextsDeferred = false;
         if (quickTextsService is not null)
         {
             _quickTextsService = quickTextsService;
         }
         else if (Application.Current is App { IsIsolatedHost: false })
         {
-            _quickTextsService = new HotKeyTextService();
+            _quickTextsService = new HotKeyTextService(deferActivation: true);
+            shouldActivateQuickTextsDeferred = true;
         }
         else
         {
@@ -102,9 +106,7 @@ public partial class MainWindow : Window
         _quickTextsService.AttachMainWindow(this);
         _quickTextsService.ManageRequestedFromPopup += () =>
         {
-            if (WindowState == WindowState.Minimized)
-                WindowState = WindowState.Normal;
-            Activate();
+            RestoreFromSystemTray();
             OpenQuickTextsPanel();
         };
         _quickTextsService.StateChanged += () => Dispatcher.BeginInvoke(new Action(() =>
@@ -158,6 +160,17 @@ public partial class MainWindow : Window
         });
 
         RestoreWindowGeometry();
+        ApplyAlwaysOnTopPreference(_vm.SettingsService.Current.AlwaysOnTop);
+
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized &&
+                _vm.SettingsService.Current.MinimizeToSystemTray &&
+                Application.Current is App { IsIsolatedHost: false })
+            {
+                HideToSystemTray();
+            }
+        };
 
         Loaded += async (_, _) =>
         {
@@ -167,6 +180,8 @@ public partial class MainWindow : Window
             InitializeQuickTextsPanelState();
             UpdateAdaptiveHeaderAndPaneBounds(RootLayoutGrid.ActualWidth > 0 ? RootLayoutGrid.ActualWidth : Width);
             SearchTextBox.Focus();
+            if (shouldActivateQuickTextsDeferred)
+                _ = _quickTextsService.TryActivateShortcutsAsync();
             await _vm.VaultService.TryMigratePreviousVaultAsync();
         };
 
@@ -506,8 +521,8 @@ public partial class MainWindow : Window
 
     private async void ConnectionsListBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        // Não intercepta se o foco de digitação estiver em caixas de texto
-        if (e.OriginalSource is TextBox || e.OriginalSource is PasswordBox)
+        // Não intercepta se o foco de digitação estiver em caixas de texto ou campos editáveis
+        if (e.OriginalSource is TextBox or PasswordBox or RichTextBox or ComboBox)
             return;
 
         if (e.Key is Key.Down or Key.Up && Keyboard.Modifiers == ModifierKeys.None)
@@ -522,10 +537,31 @@ public partial class MainWindow : Window
         if (e.Key is Key.Down or Key.Up or Key.Home or Key.End or Key.PageDown or Key.PageUp)
             ResetIncrementalSearch(); // Modified navigation retains WPF's extended-selection semantics.
 
-        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && _vm.SelectedConnection != null)
+        if (e.Key == Key.Delete && Keyboard.Modifiers == ModifierKeys.None)
         {
-            e.Handled = true;
-            await _vm.ConnectAsync();
+            var targets = GetSelectedConnectionsForAction();
+            if (targets.Count > 0)
+            {
+                e.Handled = true;
+                ResetIncrementalSearch();
+                await _vm.DeleteConnectionsAsync(targets);
+                SyncPasswordControls();
+                SyncListSelectionAndScroll();
+            }
+            return;
+        }
+
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            var targets = GetSelectedConnectionsForAction();
+            if (targets.Count > 0)
+            {
+                e.Handled = true;
+                if (targets.Count == 1)
+                    await _vm.ConnectAsync();
+                else
+                    await _vm.ConnectMultipleAsync(targets);
+            }
             return;
         }
 
@@ -737,10 +773,60 @@ public partial class MainWindow : Window
         }
     }
 
+    private List<ConnectionEntry> GetSelectedConnectionsForAction()
+    {
+        var selected = ConnectionsListBox?.SelectedItems
+            .OfType<ConnectionEntry>()
+            .Where(c => !string.IsNullOrWhiteSpace(c.Id))
+            .ToList() ?? [];
+
+        if (selected.Count == 0 && _vm.SelectedConnection is { } current && !string.IsNullOrWhiteSpace(current.Id))
+            selected.Add(current);
+
+        return selected;
+    }
+
+    private void ApplyAlwaysOnTopPreference(bool enabled)
+    {
+        Topmost = enabled;
+        if (MenuAlwaysOnTopItem != null)
+            MenuAlwaysOnTopItem.IsChecked = enabled;
+    }
+
+    private void ToggleAlwaysOnTop_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = MenuAlwaysOnTopItem?.IsChecked == true;
+        ApplyAlwaysOnTopPreference(enabled);
+        _vm.SettingsService.Current.AlwaysOnTop = enabled;
+        _vm.SettingsService.Save();
+    }
+
     private async void MenuConnect_Click(object sender, RoutedEventArgs e)
     {
-        await _vm.ConnectAsync();
+        var targets = GetSelectedConnectionsForAction();
+        if (targets.Count <= 1)
+            await _vm.ConnectAsync();
+        else
+            await _vm.ConnectMultipleAsync(targets);
     }
+
+    private async void MenuOpenWithRdp_Click(object sender, RoutedEventArgs e)
+        => await _vm.ConnectWithProtocolOverrideAsync(_vm.SelectedConnection, ConnectionProtocol.Rdp);
+
+    private async void MenuOpenWithPutty_Click(object sender, RoutedEventArgs e)
+        => await _vm.ConnectWithProtocolOverrideAsync(_vm.SelectedConnection, ConnectionProtocol.Ssh, SshClientPreference.Putty);
+
+    private async void MenuOpenWithOpenSsh_Click(object sender, RoutedEventArgs e)
+        => await _vm.ConnectWithProtocolOverrideAsync(_vm.SelectedConnection, ConnectionProtocol.Ssh, SshClientPreference.OpenSsh);
+
+    private async void MenuOpenWithWinScpSftp_Click(object sender, RoutedEventArgs e)
+        => await _vm.ConnectWithProtocolOverrideAsync(_vm.SelectedConnection, ConnectionProtocol.Sftp);
+
+    private async void MenuOpenWithWinScpScp_Click(object sender, RoutedEventArgs e)
+        => await _vm.ConnectWithProtocolOverrideAsync(_vm.SelectedConnection, ConnectionProtocol.Scp);
+
+    private async void MenuOpenWithVnc_Click(object sender, RoutedEventArgs e)
+        => await _vm.ConnectWithProtocolOverrideAsync(_vm.SelectedConnection, ConnectionProtocol.Vnc);
 
     private async void MenuDuplicate_Click(object sender, RoutedEventArgs e)
     {
@@ -749,7 +835,9 @@ public partial class MainWindow : Window
 
     private async void MenuDelete_Click(object sender, RoutedEventArgs e)
     {
-        await _vm.DeleteConnectionAsync();
+        var targets = GetSelectedConnectionsForAction();
+        await _vm.DeleteConnectionsAsync(targets);
+        SyncPasswordControls();
     }
 
     private async void MenuTestConnection_Click(object sender, RoutedEventArgs e)
@@ -1367,6 +1455,111 @@ public partial class MainWindow : Window
         }
     }
 
+    public void StartMinimizedToTray()
+    {
+        ShowInTaskbar = false;
+        WindowState = WindowState.Minimized;
+        Show();
+        HideToSystemTray();
+    }
+
+    private void EnsureSystemTrayService()
+    {
+        _systemTrayService ??= new SystemTrayService(
+            this,
+            RestoreFromSystemTray,
+            BuildTrayContextMenu);
+    }
+
+    private void HideToSystemTray()
+    {
+        EnsureSystemTrayService();
+        if (_systemTrayService?.Show() == true)
+        {
+            ShowInTaskbar = false;
+            Hide();
+            _vm.StatusMessage = L.Text("ConectaTI minimizado na bandeja do sistema (Textos rápidos continuam ativos).");
+        }
+    }
+
+    public void RestoreFromSystemTray()
+    {
+        ShowInTaskbar = true;
+        if (!IsVisible)
+            Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+        Focus();
+    }
+
+    private ContextMenu BuildTrayContextMenu()
+    {
+        var menu = new ContextMenu();
+
+        var openItem = new MenuItem { Header = L.Text("Abrir ConectaTI"), FontWeight = FontWeights.SemiBold };
+        openItem.Click += (_, _) => RestoreFromSystemTray();
+        menu.Items.Add(openItem);
+
+        menu.Items.Add(new Separator());
+
+        var favRoot = new MenuItem { Header = L.Text("★ Favoritos") };
+        var favorites = _vm.GetTrayFavoriteConnections(10);
+        if (favorites.Count == 0)
+        {
+            favRoot.Items.Add(new MenuItem { Header = L.Text("Nenhum favorito ativo"), IsEnabled = false });
+        }
+        else
+        {
+            foreach (var fav in favorites)
+            {
+                var id = fav.Id;
+                var item = new MenuItem { Header = fav.Name };
+                item.Click += async (_, _) => await _vm.ConnectByIdAsync(id);
+                favRoot.Items.Add(item);
+            }
+        }
+        menu.Items.Add(favRoot);
+
+        var recRoot = new MenuItem { Header = L.Text("🕒 Recentes") };
+        var recents = _vm.GetTrayRecentConnections(5);
+        if (recents.Count == 0)
+        {
+            recRoot.Items.Add(new MenuItem { Header = L.Text("Nenhum acesso recente"), IsEnabled = false });
+        }
+        else
+        {
+            foreach (var rec in recents)
+            {
+                var id = rec.Id;
+                var item = new MenuItem { Header = rec.Name };
+                item.Click += async (_, _) => await _vm.ConnectByIdAsync(id);
+                recRoot.Items.Add(item);
+            }
+        }
+        menu.Items.Add(recRoot);
+
+        var qtItem = new MenuItem { Header = L.Text("Textos rápidos") };
+        qtItem.Click += (_, _) =>
+        {
+            RestoreFromSystemTray();
+            OpenQuickTextsPanel();
+        };
+        menu.Items.Add(qtItem);
+
+        menu.Items.Add(new Separator());
+
+        var exitItem = new MenuItem { Header = L.Text("Sair do ConectaTI") };
+        exitItem.Click += (_, _) =>
+        {
+            _allowActualClose = true;
+            Close();
+        };
+        menu.Items.Add(exitItem);
+
+        return menu;
+    }
+
     private async void MenuRestore_Click(object sender, RoutedEventArgs e)
     {
         await _vm.RestoreSelectedConnectionAsync();
@@ -1379,6 +1572,27 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        if (!_allowActualClose &&
+            _vm.SettingsService.Current.MinimizeToSystemTray &&
+            Application.Current is App { IsIsolatedHost: false })
+        {
+            EnsureSystemTrayService();
+            if (_systemTrayService?.Show() == true)
+            {
+                e.Cancel = true;
+                ShowInTaskbar = false;
+                Hide();
+                return;
+            }
+        }
+
+        try
+        {
+            _systemTrayService?.Dispose();
+            _systemTrayService = null;
+        }
+        catch { }
+
         try
         {
             _quickTextsSaveDebounceTimer?.Stop();

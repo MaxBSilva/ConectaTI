@@ -388,7 +388,8 @@ public sealed class HotKeyTextService : IDisposable
         string? customDataDirectory = null,
         string instancePrefix = "",
         string? customRunValueName = null,
-        bool installGlobalHooks = true)
+        bool installGlobalHooks = true,
+        bool deferActivation = false)
     {
         _dispatcher = Dispatcher.CurrentDispatcher;
         _instancePrefix = instancePrefix ?? string.Empty;
@@ -409,7 +410,7 @@ public sealed class HotKeyTextService : IDisposable
 
         Load();
 
-        if (installGlobalHooks)
+        if (installGlobalHooks && !deferActivation)
         {
             TryActivateShortcuts();
         }
@@ -618,6 +619,38 @@ public sealed class HotKeyTextService : IDisposable
         IsHookActive = true;
         StateChanged?.Invoke();
         return true;
+    }
+
+    /// <summary>
+    /// Versão assíncrona de ativação dos atalhos globais: move a varredura de processos
+    /// (Process.GetProcessesByName) para fora da thread UI, acelerando a abertura da janela.
+    /// </summary>
+    public async Task<bool> TryActivateShortcutsAsync(bool installNativeHook = true)
+    {
+        if (_disposed)
+            return false;
+
+        if (IsHookActive)
+            return true;
+
+        var conflict = await Task.Run(() => DetectStandaloneConflict(_instancePrefix)).ConfigureAwait(false);
+        if (_disposed)
+            return false;
+
+        if (conflict.HasConflict)
+        {
+            await _dispatcher.InvokeAsync(() =>
+            {
+                if (_disposed) return;
+                HasStandaloneConflict = true;
+                ConflictMessage = conflict.Message;
+                IsHookActive = false;
+                StateChanged?.Invoke();
+            });
+            return false;
+        }
+
+        return await _dispatcher.InvokeAsync(() => TryActivateShortcuts(installNativeHook));
     }
 
     private bool AreCurrentModifiersMatchingTrigger()

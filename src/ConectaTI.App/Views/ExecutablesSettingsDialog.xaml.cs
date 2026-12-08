@@ -79,14 +79,36 @@ public partial class ExecutablesSettingsDialog : Window
     private void SyncStartWithWindowsCheckFromOwnerOrRegistry()
     {
         var qts = ResolveQuickTextsService();
-        if (qts is not null)
+        if (Application.Current is App { IsIsolatedHost: false })
+        {
+            var mode = WindowsStartupPriorityService.GetEffectiveStartupMode();
+            StartWithWindowsSettingsCheck.IsChecked = mode != WindowsStartupMode.Disabled;
+            if (mode == WindowsStartupMode.ScheduledTask)
+                PrioritizeWindowsStartupCheck.IsChecked = true;
+            UpdateStartupModeUi(mode);
+        }
+        else if (qts is not null)
         {
             StartWithWindowsSettingsCheck.IsChecked = qts.StartWithWindows;
+            UpdateStartupModeUi(qts.StartWithWindows ? WindowsStartupMode.RegistryRun : WindowsStartupMode.Disabled);
         }
-        else if (Application.Current is App { IsIsolatedHost: false })
+        else
         {
-            StartWithWindowsSettingsCheck.IsChecked = HotKeyTextService.GetDefaultStartWithWindows();
+            UpdateStartupModeUi(WindowsStartupMode.Disabled);
         }
+    }
+
+    private void UpdateStartupModeUi(WindowsStartupMode mode)
+    {
+        PrioritizeWindowsStartupCheck.IsEnabled = StartWithWindowsSettingsCheck.IsChecked == true;
+        StartMinimizedToTrayCheck.IsEnabled = MinimizeToSystemTrayCheck.IsChecked == true;
+        StartupModeStatusText.Text = L.Format("Modo de inicialização atual: {0}", WindowsStartupPriorityService.GetModeDisplayText(mode));
+    }
+
+    private void StartupOptionsCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        PrioritizeWindowsStartupCheck.IsEnabled = StartWithWindowsSettingsCheck.IsChecked == true;
+        StartMinimizedToTrayCheck.IsEnabled = MinimizeToSystemTrayCheck.IsChecked == true;
     }
 
     private void LoadCurrentValues()
@@ -130,9 +152,13 @@ public partial class ExecutablesSettingsDialog : Window
         };
 
         RegisterRdpVaultCheck.IsChecked = s.RegisterRdpCredentialsInWindowsVault;
+        ShowRdpOverlayBadgeCheck.IsChecked = s.ShowRdpSessionOverlayBadge;
         ClipboardClearSecondsBox.Text = s.ClipboardClearSeconds.ToString();
         RevealSecondsBox.Text = s.PasswordRevealSeconds.ToString();
 
+        PrioritizeWindowsStartupCheck.IsChecked = s.PrioritizeWindowsStartup;
+        MinimizeToSystemTrayCheck.IsChecked = s.MinimizeToSystemTray;
+        StartMinimizedToTrayCheck.IsChecked = s.StartMinimizedToTrayOnWindowsStartup;
         OpenStartupWebsitesCheck.IsChecked = s.OpenStartupWebsites;
         StartupSite1Box.Text = s.StartupWebsite1;
         StartupSite2Box.Text = s.StartupWebsite2;
@@ -674,19 +700,35 @@ public partial class ExecutablesSettingsDialog : Window
         };
 
         s.RegisterRdpCredentialsInWindowsVault = RegisterRdpVaultCheck.IsChecked == true;
+        s.ShowRdpSessionOverlayBadge = ShowRdpOverlayBadgeCheck.IsChecked == true;
+        s.MinimizeToSystemTray = MinimizeToSystemTrayCheck.IsChecked == true;
+        s.StartMinimizedToTrayOnWindowsStartup = s.MinimizeToSystemTray && StartMinimizedToTrayCheck.IsChecked == true;
         s.OpenStartupWebsites = OpenStartupWebsitesCheck.IsChecked == true;
         s.StartupWebsite1 = normSite1;
         s.StartupWebsite2 = normSite2;
         s.StartupWebsite3 = normSite3;
 
         var startWithWin = StartWithWindowsSettingsCheck.IsChecked == true;
-        if (ResolveQuickTextsService() is { } qts)
+        var prioritizeStartup = startWithWin && PrioritizeWindowsStartupCheck.IsChecked == true;
+        s.PrioritizeWindowsStartup = prioritizeStartup;
+
+        if (Application.Current is App { IsIsolatedHost: false })
+        {
+            var startupReg = WindowsStartupPriorityService.ApplyStartupRegistration(startWithWin, prioritizeStartup);
+            if (prioritizeStartup && startupReg.ActiveMode != WindowsStartupMode.ScheduledTask)
+            {
+                s.PrioritizeWindowsStartup = false;
+                MessageBox.Show(
+                    this,
+                    startupReg.StatusMessage,
+                    L.Text("Inicialização com o Windows"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+        }
+        else if (ResolveQuickTextsService() is { } qts)
         {
             qts.StartWithWindows = startWithWin;
-        }
-        else if (Application.Current is App { IsIsolatedHost: false })
-        {
-            HotKeyTextService.SetDefaultStartWithWindows(startWithWin);
         }
 
         if (int.TryParse(ClipboardClearSecondsBox.Text, out var clipSec))

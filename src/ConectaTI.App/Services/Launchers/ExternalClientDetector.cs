@@ -7,25 +7,71 @@ public static class ExternalClientDetector
     public const string DefaultMstscEnvironmentPath = @"%WINDIR%\System32\mstsc.exe";
 
     /// <summary>
+    /// Garante apenas o caminho padrão do MSTSC de forma rápida (sem varrer %PATH% de outros clientes).
+    /// </summary>
+    public static bool EnsureDefaultMstscPath(AppSettings settings)
+    {
+        if (!string.IsNullOrWhiteSpace(settings.MstscExecutablePath))
+            return false;
+
+        var resolved = GetDefaultMstscPath();
+        if (string.IsNullOrWhiteSpace(resolved))
+            return false;
+
+        settings.MstscExecutablePath = resolved;
+        return true;
+    }
+
+    /// <summary>
     /// Preenche apenas os caminhos que ainda estão em branco nas configurações.
     /// Nunca sobrescreve um caminho já configurado pelo usuário.
+    /// Retorna true se algum caminho foi preenchido.
     /// </summary>
-    public static void AutoPopulateMissingPaths(AppSettings settings)
+    public static bool AutoPopulateMissingPaths(AppSettings settings)
     {
-        if (string.IsNullOrWhiteSpace(settings.MstscExecutablePath))
-            settings.MstscExecutablePath = GetDefaultMstscPath();
+        var changed = EnsureDefaultMstscPath(settings);
 
         if (string.IsNullOrWhiteSpace(settings.PuttyExecutablePath))
-            settings.PuttyExecutablePath = DetectPutty() ?? string.Empty;
+        {
+            var detected = DetectPutty();
+            if (!string.IsNullOrWhiteSpace(detected))
+            {
+                settings.PuttyExecutablePath = detected;
+                changed = true;
+            }
+        }
 
         if (string.IsNullOrWhiteSpace(settings.OpenSshExecutablePath))
-            settings.OpenSshExecutablePath = DetectOpenSsh() ?? string.Empty;
+        {
+            var detected = DetectOpenSsh();
+            if (!string.IsNullOrWhiteSpace(detected))
+            {
+                settings.OpenSshExecutablePath = detected;
+                changed = true;
+            }
+        }
 
         if (string.IsNullOrWhiteSpace(settings.WinScpExecutablePath))
-            settings.WinScpExecutablePath = DetectWinScp() ?? string.Empty;
+        {
+            var detected = DetectWinScp();
+            if (!string.IsNullOrWhiteSpace(detected))
+            {
+                settings.WinScpExecutablePath = detected;
+                changed = true;
+            }
+        }
 
         if (string.IsNullOrWhiteSpace(settings.VncExecutablePath))
-            settings.VncExecutablePath = DetectVncViewer(out _) ?? string.Empty;
+        {
+            var detected = DetectVncViewer(out _);
+            if (!string.IsNullOrWhiteSpace(detected))
+            {
+                settings.VncExecutablePath = detected;
+                changed = true;
+            }
+        }
+
+        return changed;
     }
 
     public static string ResolveConfiguredPath(string? rawPath)

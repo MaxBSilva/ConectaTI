@@ -78,7 +78,42 @@ public static class RdpFileService
         }));
     }
     public static string Serialize(IReadOnlyDictionary<string, RdpProperty> values) =>
-        string.Join("\r\n", values.Select(p => $"{p.Key}:{p.Value.Type}:{p.Value.Value}")) + "\r\n";
+        values.Count == 0
+            ? string.Empty
+            : string.Join("\r\n", values.Select(p => $"{p.Key}:{p.Value.Type}:{p.Value.Value}")) + "\r\n";
+
+    public static Dictionary<string, RdpProperty> TryParseSafe(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return new Dictionary<string, RdpProperty>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            return Parse(text);
+        }
+        catch
+        {
+            var fallback = new Dictionary<string, RdpProperty>(StringComparer.OrdinalIgnoreCase);
+            foreach (var raw in text.TrimStart('\uFEFF').Split('\n'))
+            {
+                var line = raw.TrimEnd('\r');
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                var parts = line.Split(':', 3);
+                if (parts.Length == 3 && !string.IsNullOrWhiteSpace(parts[0]) && parts[1] is ("s" or "i"))
+                    fallback[parts[0].Trim()] = new(parts[1], parts[2]);
+            }
+            return fallback;
+        }
+    }
+
+    public static bool GetBoolAdditionalProperty(string? additionalProperties, string key, bool defaultValue)
+    {
+        var props = TryParseSafe(additionalProperties);
+        if (!props.TryGetValue(key, out var prop) || prop.Type != "i")
+            return defaultValue;
+        return int.TryParse(prop.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var num)
+            ? num != 0
+            : defaultValue;
+    }
 
     public static RdpImportResult ImportFile(string path)
     {
