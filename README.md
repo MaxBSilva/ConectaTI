@@ -1,10 +1,10 @@
 # ConectaTI
 
-Versão **2.2.0**. O painel **Textos rápidos** exibe a tecla de ativação configurada (**Scroll Lock** por padrão) e usa a mesma versão do executável `ConectaTI.exe`. Consulte [CONTEXTO.md](CONTEXTO.md) e [ARQUITETURA.md](ARQUITETURA.md).
+Versão **2.3.0**. O painel **Textos rápidos** exibe a tecla de ativação configurada (**Scroll Lock** por padrão) e usa a mesma versão do executável `ConectaTI.exe`. Consulte [CONTEXTO.md](CONTEXTO.md) e [ARQUITETURA.md](ARQUITETURA.md).
 
-Em **Configurações → Geral** ou no painel **Textos rápidos**, use **Buscar atualizações** para consultar a Release estável em `MaxBSilva/ConectaTI`. As Releases usam os anexos `ConectaTI-<versão>-win-x64.zip` e `release-manifest.json` (gerados automaticamente por `tools/Publish-Release.ps1` e pelo workflow `.github/workflows/release.yml`). O ZIP contém apenas `ConectaTI.exe`.
+Em **Configurações → Geral**, na barra superior ou no painel **Textos rápidos**, use **Buscar atualizações** para consultar a Release estável em `MaxBSilva/ConectaTI`. As Releases usam os anexos `ConectaTI-<versão>-win-x64.zip` e `release-manifest.json` (gerados automaticamente por `tools/Publish-Release.ps1` e pelo workflow `.github/workflows/release.yml`). O ZIP contém apenas `ConectaTI.exe`.
 
-## Novidades em homologação (próxima versão 2.3.0)
+## Novidades da 2.3.0
 
 - **Etiqueta WTS/RDP compacta, translúcida e sem IP**: A etiqueta flutuante *click-through* no canto superior esquerdo das sessões em tela inteira do `mstsc.exe` ficou menor e mais transparente, exibindo apenas o selo de ambiente (`PROD` / `TESTE` / `HML`) e o nome da conexão (sem repetir o IP já mostrado na barra nativa do WTS).
 - **Atalhos fixos na barra superior**: **`+ Nova`**, **`Importar RDP`**, **`Sempre no topo`** (toggle visual com destaque ativo) e **`Buscar atualizações`** permanecem fixos e acessíveis acima da lista de conexões, recolhendo apenas o rótulo para ícone com dica em janelas mais estreitas.
