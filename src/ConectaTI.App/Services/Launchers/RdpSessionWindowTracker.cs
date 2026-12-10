@@ -66,15 +66,13 @@ public sealed class RdpSessionWindowTracker : IDisposable
         _ => string.Empty
     };
 
-    public static string FormatOverlayBadgeText(string connectionName, EnvironmentType environment, string endpoint)
+    public static string FormatOverlayBadgeText(string connectionName, EnvironmentType environment, string? endpoint = null)
     {
+        _ = endpoint;
         var cleanName = string.IsNullOrWhiteSpace(connectionName) ? L.Text("Conexão RDP") : connectionName.Trim();
-        var cleanEndpoint = (endpoint ?? string.Empty).Trim();
         var envTag = FormatEnvironmentTag(environment);
         var prefix = string.IsNullOrEmpty(envTag) ? string.Empty : $"[{envTag}] ";
-        return string.IsNullOrEmpty(cleanEndpoint)
-            ? $"{prefix}{cleanName}"
-            : $"{prefix}{cleanName} • {cleanEndpoint}";
+        return $"{prefix}{cleanName}";
     }
 
     public void TrackLaunchedSession(int processId, string connectionName, EnvironmentType environment, string endpoint)
@@ -372,20 +370,20 @@ public sealed class RdpSessionWindowTracker : IDisposable
     }
 
     /// <summary>
-    /// Pílula discreta, click-through e sem foco exibida no topo da sessão WTS em tela inteira.
+    /// Pílula compacta, translúcida, click-through e sem foco exibida no canto superior esquerdo da sessão WTS em tela inteira.
     /// </summary>
     private sealed class RdpSessionBannerWindow : Window
     {
         private readonly Border _envBadge;
         private readonly TextBlock _envText;
         private readonly TextBlock _nameText;
-        private readonly TextBlock _endpointText;
 
         public RdpSessionBannerWindow()
         {
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
+            Opacity = 0.68;
             ShowInTaskbar = false;
             ShowActivated = false;
             Focusable = false;
@@ -396,7 +394,7 @@ public sealed class RdpSessionWindowTracker : IDisposable
 
             _envText = new TextBlock
             {
-                FontSize = 10.5,
+                FontSize = 9,
                 FontWeight = FontWeights.Bold,
                 Foreground = Brushes.White,
                 VerticalAlignment = VerticalAlignment.Center
@@ -404,29 +402,21 @@ public sealed class RdpSessionWindowTracker : IDisposable
 
             _envBadge = new Border
             {
-                CornerRadius = new CornerRadius(3),
-                Padding = new Thickness(5, 1, 5, 1),
-                Margin = new Thickness(0, 0, 7, 0),
+                CornerRadius = new CornerRadius(2.5),
+                Padding = new Thickness(4, 0.5, 4, 0.5),
+                Margin = new Thickness(0, 0, 5, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = _envText
             };
 
             _nameText = new TextBlock
             {
-                FontSize = 12,
+                FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                Foreground = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
                 VerticalAlignment = VerticalAlignment.Center,
-                MaxWidth = 340,
+                MaxWidth = 220,
                 TextTrimming = TextTrimming.CharacterEllipsis
-            };
-
-            _endpointText = new TextBlock
-            {
-                FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(6, 0, 0, 0)
             };
 
             var stack = new StackPanel
@@ -436,23 +426,23 @@ public sealed class RdpSessionWindowTracker : IDisposable
             };
             stack.Children.Add(_envBadge);
             stack.Children.Add(_nameText);
-            stack.Children.Add(_endpointText);
 
             Content = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(215, 15, 23, 42)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(170, 148, 163, 184)),
+                Background = new SolidColorBrush(Color.FromArgb(145, 15, 23, 42)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(90, 148, 163, 184)),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(0, 0, 6, 6),
-                Padding = new Thickness(10, 4, 10, 4),
+                CornerRadius = new CornerRadius(0, 0, 4, 4),
+                Padding = new Thickness(6, 2, 7, 2),
                 Child = stack
             };
 
             SourceInitialized += (_, _) => ApplyClickThroughExtendedStyle();
         }
 
-        public void UpdateContent(string name, EnvironmentType env, string endpoint)
+        public void UpdateContent(string name, EnvironmentType env, string? endpoint = null)
         {
+            _ = endpoint;
             var tag = FormatEnvironmentTag(env);
             if (string.IsNullOrEmpty(tag))
             {
@@ -472,8 +462,6 @@ public sealed class RdpSessionWindowTracker : IDisposable
             }
 
             _nameText.Text = name;
-            _endpointText.Text = string.IsNullOrWhiteSpace(endpoint) ? string.Empty : $"• {endpoint}";
-            _endpointText.Visibility = string.IsNullOrWhiteSpace(endpoint) ? Visibility.Collapsed : Visibility.Visible;
         }
 
         public void PositionOnMonitorTopLeft(int monitorLeftPx, int monitorTopPx)
@@ -487,7 +475,7 @@ public sealed class RdpSessionWindowTracker : IDisposable
                 dpiScaleY = source.CompositionTarget.TransformToDevice.M22;
             }
 
-            Left = (monitorLeftPx / dpiScaleX) + 12;
+            Left = (monitorLeftPx / dpiScaleX) + 8;
             Top = (monitorTopPx / dpiScaleY);
         }
 

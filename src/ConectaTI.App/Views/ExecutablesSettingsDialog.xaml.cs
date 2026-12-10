@@ -168,6 +168,7 @@ public partial class ExecutablesSettingsDialog : Window
 
         RegisterRdpVaultCheck.IsChecked = s.RegisterRdpCredentialsInWindowsVault;
         ShowRdpOverlayBadgeCheck.IsChecked = s.ShowRdpSessionOverlayBadge;
+        CheckVpnBeforeConnectCheck.IsChecked = s.CheckVpnBeforeConnect;
         ClipboardClearSecondsBox.Text = s.ClipboardClearSeconds.ToString();
         RevealSecondsBox.Text = s.PasswordRevealSeconds.ToString();
 
@@ -717,6 +718,7 @@ public partial class ExecutablesSettingsDialog : Window
 
         s.RegisterRdpCredentialsInWindowsVault = RegisterRdpVaultCheck.IsChecked == true;
         s.ShowRdpSessionOverlayBadge = ShowRdpOverlayBadgeCheck.IsChecked == true;
+        s.CheckVpnBeforeConnect = CheckVpnBeforeConnectCheck.IsChecked == true;
         s.AutoCheckUpdatesOnStartup = AutoCheckUpdatesOnStartupCheck.IsChecked == true;
         s.MinimizeToSystemTray = MinimizeToSystemTrayCheck.IsChecked == true;
         s.StartMinimizedToTrayOnWindowsStartup = s.MinimizeToSystemTray && StartMinimizedToTrayCheck.IsChecked == true;

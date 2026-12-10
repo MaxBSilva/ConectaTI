@@ -25,6 +25,9 @@ public class AppSettings
     // Etiqueta flutuante discreta na tela inteira do MSTSC (mostra nome e ambiente da sessão WTS)
     public bool ShowRdpSessionOverlayBadge { get; set; } = true;
 
+    // Verifica conectividade rápida e sugere abrir a VPN quando o servidor não responde
+    public bool CheckVpnBeforeConnect { get; set; } = true;
+
     // Segurança, Bloqueio e Área de Transferência
     public int AutoLockIdleMinutes { get; set; } = 10;
     public int ClipboardClearSeconds { get; set; } = 30;

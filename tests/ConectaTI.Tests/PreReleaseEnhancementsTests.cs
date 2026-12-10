@@ -316,10 +316,12 @@ public sealed class PreReleaseEnhancementsTests : IDisposable
         Assert.Contains("198.51.100.40:3389", title);
 
         var prodBadge = RdpSessionWindowTracker.FormatOverlayBadgeText("Sigma ERP", EnvironmentType.Production, "198.51.100.40");
-        Assert.Equal("[PROD] Sigma ERP • 198.51.100.40", prodBadge);
+        Assert.Equal("[PROD] Sigma ERP", prodBadge);
+        Assert.DoesNotContain("198.51.100.40", prodBadge);
 
         var testBadge = RdpSessionWindowTracker.FormatOverlayBadgeText("Sigma HML", EnvironmentType.Staging, "198.51.100.41");
-        Assert.Equal("[HML] Sigma HML • 198.51.100.41", testBadge);
+        Assert.Equal("[HML] Sigma HML", testBadge);
+        Assert.DoesNotContain("198.51.100.41", testBadge);
 
         using var tracker = new RdpSessionWindowTracker();
         tracker.TrackLaunchedSession(999991, "Sigma ERP", EnvironmentType.Production, "198.51.100.40");
@@ -510,6 +512,68 @@ public sealed class PreReleaseEnhancementsTests : IDisposable
                     });
                 Assert.Equal(UpdatePromptDecision.RemindLater, newerDecision);
                 Assert.Equal(2, promptCalls);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+    [Fact]
+    public Task HeaderFixedButtons_ActionBarAlignment_AndInvertedVpnSectionOrder_WorkCorrectly()
+        => StaTest.RunAsync(async () =>
+        {
+            var h = CreateHarness();
+            var entry = new ConnectionEntry
+            {
+                Name = "Orion VPN Server",
+                Host = "198.51.100.77",
+                Port = 3389,
+                VpnName = "Orion-Tunnel",
+                VpnApp = "FortiClient"
+            };
+            await h.Repo.SaveConnectionAsync(entry);
+            await h.Vm.InitializeAsync(seedDemoIfEmpty: false);
+
+            var window = new MainWindow(h.Vm);
+            try
+            {
+                window.Width = 620;
+                window.Height = 500;
+                window.UpdateAdaptiveHeaderAndPaneBounds(620);
+
+                var importBtn = (Button)window.FindName("ImportRdpButton");
+                var pinBtn = (System.Windows.Controls.Primitives.ToggleButton)window.FindName("AlwaysOnTopHeaderButton");
+                var updatesBtn = (Button)window.FindName("CheckUpdatesHeaderButton");
+                var menuPin = (MenuItem)window.FindName("MenuAlwaysOnTopItem");
+
+                Assert.Equal(Visibility.Visible, importBtn.Visibility);
+                Assert.Equal(Visibility.Visible, pinBtn.Visibility);
+                Assert.Equal(Visibility.Visible, updatesBtn.Visibility);
+
+                // Toggle "Sempre no topo" na barra superior sincroniza Topmost, menu e settings.json
+                Assert.False(window.Topmost);
+                pinBtn.IsChecked = true;
+                pinBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.True(window.Topmost);
+                Assert.True(menuPin.IsChecked);
+                Assert.True(h.Settings.Current.AlwaysOnTop);
+
+                // Botão Conectar VPN abaixo de Conectar e alinhado de ponta a ponta
+                var connectBtn = (Button)window.FindName("ConnectMainButton");
+                var connectVpnBtn = (Button)window.FindName("ConnectVpnMainButton");
+                Assert.Equal(HorizontalAlignment.Stretch, connectBtn.HorizontalAlignment);
+                Assert.Equal(HorizontalAlignment.Stretch, connectVpnBtn.HorizontalAlignment);
+                Assert.Equal(Visibility.Visible, connectVpnBtn.Visibility);
+
+                // VPN do cliente deve aparecer acima de Mais opções no painel de detalhes
+                var vpnExpander = (Expander)window.FindName("ClientVpnExpander");
+                var moreExpander = (Expander)window.FindName("MoreOptionsExpander");
+                var parentPanel = Assert.IsType<StackPanel>(vpnExpander.Parent);
+                Assert.Same(parentPanel, moreExpander.Parent);
+                Assert.True(
+                    parentPanel.Children.IndexOf(vpnExpander) < parentPanel.Children.IndexOf(moreExpander),
+                    "O bloco 'VPN do cliente' deve aparecer acima de 'Mais opções'.");
             }
             finally
             {

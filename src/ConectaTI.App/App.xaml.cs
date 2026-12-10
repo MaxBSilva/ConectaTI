@@ -14,6 +14,8 @@ public partial class App : Application
 {
     private CredentialVaultService? _sessionVault;
     public bool IsIsolatedHost { get; set; }
+    public string? ExplicitDataDirectory { get; private set; }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         if (IsIsolatedHost) return;
@@ -22,6 +24,13 @@ public partial class App : Application
         if (WindowsStartupPriorityService.TryHandleHelperCommand(e.Args, out var startupHelperExitCode))
         {
             Shutdown(startupHelperExitCode);
+            return;
+        }
+
+        // Modo auxiliar elevado efêmero para automação UIA de janelas VPN que rodam como Administrador (ex.: FortiClient)
+        if (await VpnElevationBridge.TryExecuteHelperModeAsync(e.Args))
+        {
+            Shutdown(0);
             return;
         }
 
@@ -50,6 +59,7 @@ public partial class App : Application
             }
             explicitDataDirectory = Path.GetFullPath(e.Args[directoryIndex + 1]);
         }
+        ExplicitDataDirectory = explicitDataDirectory;
         var paths = new AppPaths(explicitDataDirectory);
         if (!paths.IsDataDirectoryWritable)
         {

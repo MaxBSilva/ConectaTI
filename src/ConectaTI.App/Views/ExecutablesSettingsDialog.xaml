@@ -87,6 +87,10 @@
 
                                 <CheckBox x:Name="ShowRdpOverlayBadgeCheck"
                                           Content="{loc:Loc TextF258D08DA7D9}"
+                                          Margin="0,0,0,6"/>
+
+                                <CheckBox x:Name="CheckVpnBeforeConnectCheck"
+                                          Content="{loc:Loc TextE4777097B0BD}"
                                           Margin="0,0,0,2"/>
                             </StackPanel>
                         </Border>

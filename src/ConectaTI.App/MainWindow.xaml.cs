@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using ConectaTI.App.Models;
 using ConectaTI.App.Services;
+using ConectaTI.App.Services.Launchers;
 using ConectaTI.App.Services.Updates;
 using ConectaTI.App.ViewModels;
 using ConectaTI.App.Views;
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _quickTextsSaveDebounceTimer;
     private string _incrementalSearchBuffer = string.Empty;
     private bool _isUpdatingPasswordInternally;
+    private bool _isUpdatingVpnPasswordInternally;
     private bool _isUpdatingQuickTextsInternally;
     private IInputElement? _elementFocusedBeforeQuickTexts;
     private EventWaitHandle? _updateRequestSignal;
@@ -155,6 +157,16 @@ public partial class MainWindow : Window
             MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
         };
 
+        _vm.PromptUnreachableVpnCallback = (entry, probe, resolvedClientName) =>
+        {
+            var dlg = new VpnPromptDialog(entry, probe, resolvedClientName, _vm.ClipboardService)
+            {
+                Owner = this
+            };
+            dlg.ShowDialog();
+            return dlg.Decision;
+        };
+
         _vm.OpenExecutableSettingsCallback = () => OpenSettingsDialog(initialTabIndex: ExecutablesSettingsDialog.TabClientsIndex);
         _vm.VaultService.RequestMigrationAsync = async () => await Dispatcher.InvokeAsync(() =>
         {
@@ -180,6 +192,8 @@ public partial class MainWindow : Window
             _vm.NotifySelectedSummaryProperties();
             SyncPasswordControls();
             UpdatePasswordPlaceholderVisibility();
+            SyncVpnPasswordControls();
+            UpdateVpnPasswordPlaceholderVisibility();
             InitializeQuickTextsPanelState();
             UpdateAdaptiveHeaderAndPaneBounds(RootLayoutGrid.ActualWidth > 0 ? RootLayoutGrid.ActualWidth : Width);
             SearchTextBox.Focus();
@@ -200,8 +214,17 @@ public partial class MainWindow : Window
                 or nameof(MainViewModel.RevealedPasswordText)
                 or nameof(MainViewModel.IsPasswordRevealed)
                 or nameof(MainViewModel.HasSavedPassword)
+                or nameof(MainViewModel.IsPasswordMarkedForRemoval)
                 or nameof(MainViewModel.IsLocked))
                 SyncPasswordControls();
+
+            if (args.PropertyName is nameof(MainViewModel.InlineVpnPasswordInput)
+                or nameof(MainViewModel.RevealedVpnPasswordText)
+                or nameof(MainViewModel.IsVpnPasswordRevealed)
+                or nameof(MainViewModel.HasSavedVpnPassword)
+                or nameof(MainViewModel.IsVpnPasswordMarkedForRemoval)
+                or nameof(MainViewModel.IsLocked))
+                SyncVpnPasswordControls();
         };
 
         _vm.FilteredListUpdated += SyncListSelectionAndScroll;
@@ -414,27 +437,36 @@ public partial class MainWindow : Window
         var fontScale = Math.Max(1.0, _vm.SettingsService.Current.FontSize / 12.5);
         var effectiveWidth = availableWidth / fontScale;
 
+        // Importar RDP, Sempre no topo e Buscar atualizações permanecem sempre fixos na barra superior;
+        // em janelas estreitas os rótulos de Sempre no topo e Buscar atualizações recolhem para ícone com tooltip.
+        ImportRdpButton.Visibility = Visibility.Visible;
+        AlwaysOnTopHeaderButton.Visibility = Visibility.Visible;
+        CheckUpdatesHeaderButton.Visibility = Visibility.Visible;
+
         if (effectiveWidth < 560)
         {
-            ImportRdpButton.Visibility = Visibility.Collapsed;
+            AlwaysOnTopButtonLabel.Visibility = Visibility.Collapsed;
+            CheckUpdatesButtonLabel.Visibility = Visibility.Collapsed;
             BatchEditButton.Visibility = Visibility.Collapsed;
             QuickTextsButton.Visibility = Visibility.Collapsed;
             HeaderSelectionBadge.Visibility = Visibility.Collapsed;
             ThemeButtonLabel.Visibility = effectiveWidth >= 320 ? Visibility.Visible : Visibility.Collapsed;
             SettingsButtonLabel.Visibility = Visibility.Collapsed;
         }
-        else if (effectiveWidth < 760)
+        else if (effectiveWidth < 860)
         {
-            ImportRdpButton.Visibility = Visibility.Visible;
+            AlwaysOnTopButtonLabel.Visibility = Visibility.Collapsed;
+            CheckUpdatesButtonLabel.Visibility = Visibility.Collapsed;
             BatchEditButton.Visibility = Visibility.Collapsed;
-            QuickTextsButton.Visibility = Visibility.Visible;
+            QuickTextsButton.Visibility = effectiveWidth >= 720 ? Visibility.Visible : Visibility.Collapsed;
             HeaderSelectionBadge.Visibility = Visibility.Collapsed;
             ThemeButtonLabel.Visibility = Visibility.Visible;
-            SettingsButtonLabel.Visibility = Visibility.Visible;
+            SettingsButtonLabel.Visibility = effectiveWidth >= 720 ? Visibility.Visible : Visibility.Collapsed;
         }
         else
         {
-            ImportRdpButton.Visibility = Visibility.Visible;
+            AlwaysOnTopButtonLabel.Visibility = Visibility.Visible;
+            CheckUpdatesButtonLabel.Visibility = Visibility.Visible;
             BatchEditButton.Visibility = Visibility.Visible;
             QuickTextsButton.Visibility = Visibility.Visible;
             HeaderSelectionBadge.Visibility = Visibility.Visible;
@@ -469,6 +501,39 @@ public partial class MainWindow : Window
                            string.IsNullOrEmpty(InlinePasswordBox.Password);
 
         PasswordBulletsPlaceholder.Visibility = showBullets ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SyncVpnPasswordControls()
+    {
+        if (InlineVpnPasswordBox == null || RevealedVpnPasswordTextBox == null || _vm == null)
+            return;
+
+        var previous = _isUpdatingVpnPasswordInternally;
+        _isUpdatingVpnPasswordInternally = true;
+        try
+        {
+            var editorVpnPassword = _vm.InlineVpnPasswordInput;
+            InlineVpnPasswordBox.IsEnabled = true;
+            if (InlineVpnPasswordBox.Password != editorVpnPassword)
+                InlineVpnPasswordBox.Password = editorVpnPassword;
+            var visible = _vm.IsVpnPasswordRevealed ? _vm.RevealedVpnPasswordText : string.Empty;
+            if (RevealedVpnPasswordTextBox.Text != visible)
+                RevealedVpnPasswordTextBox.Text = visible;
+        }
+        finally { _isUpdatingVpnPasswordInternally = previous; }
+        UpdateVpnPasswordPlaceholderVisibility();
+    }
+
+    private void UpdateVpnPasswordPlaceholderVisibility()
+    {
+        if (VpnPasswordBulletsPlaceholder == null || InlineVpnPasswordBox == null || _vm == null)
+            return;
+
+        bool showBullets = _vm.HasSavedVpnPassword &&
+                           !_vm.IsVpnPasswordMarkedForRemoval &&
+                           string.IsNullOrEmpty(InlineVpnPasswordBox.Password);
+
+        VpnPasswordBulletsPlaceholder.Visibility = showBullets ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RestoreWindowGeometry()
@@ -543,6 +608,7 @@ public partial class MainWindow : Window
                     e.Handled = true;
                     await _vm.SaveConnectionAsync();
                     SyncPasswordControls();
+                    SyncVpnPasswordControls();
                     return;
 
                 case KeyboardShortcutsCatalog.ActionNewConnection:
@@ -614,6 +680,13 @@ public partial class MainWindow : Window
                 _vm.HideRevealedPassword();
                 SyncPasswordControls();
                 InlinePasswordBox.Focus();
+            }
+            else if (RevealedVpnPasswordTextBox.IsKeyboardFocusWithin && _vm.IsVpnPasswordRevealed)
+            {
+                e.Handled = true;
+                _vm.HideRevealedVpnPassword();
+                SyncVpnPasswordControls();
+                InlineVpnPasswordBox.Focus();
             }
         }
     }
@@ -766,6 +839,7 @@ public partial class MainWindow : Window
     {
         _vm.NewConnection();
         SyncPasswordControls();
+        SyncVpnPasswordControls();
         ConnectionNameTextBox.Focus();
         ConnectionNameTextBox.SelectAll();
     }
@@ -774,6 +848,7 @@ public partial class MainWindow : Window
     {
         await _vm.SaveConnectionAsync();
         SyncPasswordControls();
+        SyncVpnPasswordControls();
     }
 
     private void RemovePasswordButton_Click(object sender, RoutedEventArgs e)
@@ -809,6 +884,39 @@ public partial class MainWindow : Window
         _vm.UpdatePasswordFromUser(value);
     }
 
+    private void RemoveVpnPasswordButton_Click(object sender, RoutedEventArgs e)
+    {
+        _vm.MarkVpnPasswordForRemoval();
+        SyncVpnPasswordControls();
+    }
+
+    private async void ToggleVpnPasswordRevealButton_Click(object sender, RoutedEventArgs e)
+    {
+        await _vm.ToggleVpnPasswordVisibilityAsync();
+        SyncVpnPasswordControls();
+        if (_vm.IsVpnPasswordRevealed)
+        {
+            RevealedVpnPasswordTextBox.Focus();
+            RevealedVpnPasswordTextBox.SelectAll();
+        }
+        else InlineVpnPasswordBox.Focus();
+    }
+
+    private void InlineVpnPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingVpnPasswordInternally || _vm == null || !InlineVpnPasswordBox.IsKeyboardFocusWithin) return;
+        _vm.UpdateVpnPasswordFromUser(InlineVpnPasswordBox.Password);
+        UpdateVpnPasswordPlaceholderVisibility();
+    }
+
+    private void RevealedVpnPasswordTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_isUpdatingVpnPasswordInternally || _vm == null || !_vm.IsVpnPasswordRevealed || !RevealedVpnPasswordTextBox.IsKeyboardFocusWithin) return;
+        var value = RevealedVpnPasswordTextBox.Text;
+        _vm.RevealedVpnPasswordText = value;
+        _vm.UpdateVpnPasswordFromUser(value);
+    }
+
     private void BrowsePrivateKey_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFileDialog
@@ -834,10 +942,37 @@ public partial class MainWindow : Window
     {
         if (TopOverflowButton.ContextMenu != null)
         {
+            var isElevated = VpnElevationBridge.IsCurrentProcessElevated();
+            if (MenuRestartAsAdminItem != null)
+                MenuRestartAsAdminItem.Visibility = isElevated ? Visibility.Collapsed : Visibility.Visible;
+            if (MenuRestartAsAdminSeparator != null)
+                MenuRestartAsAdminSeparator.Visibility = isElevated ? Visibility.Collapsed : Visibility.Visible;
+
             TopOverflowButton.ContextMenu.PlacementTarget = TopOverflowButton;
             TopOverflowButton.ContextMenu.Placement = PlacementMode.Bottom;
             TopOverflowButton.ContextMenu.DataContext = DataContext;
             TopOverflowButton.ContextMenu.IsOpen = true;
+        }
+    }
+
+    private void RestartAsAdmin_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.HasAnyUnsavedDrafts)
+        {
+            var confirm = MessageBox.Show(
+                this,
+                L.Text("Há alterações ou rascunhos não salvos em memória. Deseja descartá-los e reabrir o ConectaTI como Administrador?"),
+                L.Text("Executar como Administrador"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes)
+                return;
+        }
+
+        var explicitDir = (Application.Current as App)?.ExplicitDataDirectory;
+        if (VpnElevationBridge.TryRestartAsAdministrator(explicitDir))
+        {
+            Close();
         }
     }
 
@@ -898,6 +1033,8 @@ public partial class MainWindow : Window
         Topmost = enabled;
         if (MenuAlwaysOnTopItem != null)
             MenuAlwaysOnTopItem.IsChecked = enabled;
+        if (AlwaysOnTopHeaderButton != null)
+            AlwaysOnTopHeaderButton.IsChecked = enabled;
     }
 
     private void ToggleAlwaysOnTop_Click(object sender, RoutedEventArgs e)
@@ -907,6 +1044,17 @@ public partial class MainWindow : Window
         _vm.SettingsService.Current.AlwaysOnTop = enabled;
         _vm.SettingsService.Save();
     }
+
+    private void AlwaysOnTopHeaderButton_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = AlwaysOnTopHeaderButton?.IsChecked == true;
+        ApplyAlwaysOnTopPreference(enabled);
+        _vm.SettingsService.Current.AlwaysOnTop = enabled;
+        _vm.SettingsService.Save();
+    }
+
+    private void CheckUpdatesHeaderButton_Click(object sender, RoutedEventArgs e)
+        => OpenUpdatesCheckFromExternalTrigger();
 
     private async void MenuConnect_Click(object sender, RoutedEventArgs e)
     {
@@ -984,6 +1132,143 @@ public partial class MainWindow : Window
     private async void MenuCopyPassword_Click(object sender, RoutedEventArgs e)
     {
         await _vm.CopyPasswordAsync();
+    }
+
+    private async void MenuOpenVpn_Click(object sender, RoutedEventArgs e)
+    {
+        await _vm.OpenVpnClientAsync();
+    }
+
+    private void VpnProfilePresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = VpnProfilePresetButton,
+            Placement = PlacementMode.Bottom
+        };
+
+        var profiles = _vm.VpnLauncherService.DiscoverInstalledVpnProfiles();
+        if (profiles.Count == 0)
+        {
+            menu.Items.Add(new MenuItem
+            {
+                Header = L.Text("Nenhum perfil local (.ovpn, FortiClient, OpenConnect ou Windows) detectado"),
+                IsEnabled = false
+            });
+        }
+        else
+        {
+            foreach (var profile in profiles)
+            {
+                var captured = profile;
+                var item = new MenuItem { Header = captured.MenuHeader };
+                item.Click += (_, _) => ApplyDiscoveredVpnProfile(captured);
+                menu.Items.Add(item);
+            }
+        }
+
+        menu.Items.Add(new Separator());
+        var browseOvpnItem = new MenuItem { Header = L.Text("Procurar arquivo .ovpn...") };
+        browseOvpnItem.Click += (_, _) => BrowseOvpnProfileFile();
+        menu.Items.Add(browseOvpnItem);
+
+        menu.IsOpen = true;
+    }
+
+    private void ApplyDiscoveredVpnProfile(DiscoveredVpnProfile profile)
+    {
+        _vm.EditingEntry.VpnName = profile.ProfileName;
+        _vm.EditingEntry.VpnApp = profile.SuggestedApp;
+        if (string.IsNullOrWhiteSpace(_vm.EditingEntry.VpnServer) && !string.IsNullOrWhiteSpace(profile.SuggestedServer))
+        {
+            _vm.EditingEntry.VpnServer = profile.SuggestedServer;
+        }
+        VpnNameTextBox.Focus();
+        VpnNameTextBox.CaretIndex = VpnNameTextBox.Text.Length;
+    }
+
+    private void BrowseOvpnProfileFile()
+    {
+        var initialDir = Directory.Exists(@"C:\Program Files\OpenVPN\config")
+            ? @"C:\Program Files\OpenVPN\config"
+            : null;
+
+        var dlg = new OpenFileDialog
+        {
+            Title = L.Text("Selecionar Perfil OpenVPN (.ovpn)"),
+            Filter = L.Text("Perfis OpenVPN (*.ovpn)|*.ovpn|Todos os arquivos (*.*)|*.*"),
+            CheckFileExists = true,
+            InitialDirectory = initialDir ?? string.Empty
+        };
+
+        if (dlg.ShowDialog(this) == true)
+        {
+            ApplySelectedOvpnFile(dlg.FileName);
+        }
+    }
+
+    private void ApplySelectedOvpnFile(string filePath)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(filePath);
+        _vm.EditingEntry.VpnName = baseName;
+
+        var parentDir = Path.GetDirectoryName(filePath) ?? string.Empty;
+        var isStandardOpenVpnFolder = parentDir.Contains("OpenVPN", StringComparison.OrdinalIgnoreCase);
+        _vm.EditingEntry.VpnApp = isStandardOpenVpnFolder ? "OpenVPN GUI" : filePath;
+
+        if (string.IsNullOrWhiteSpace(_vm.EditingEntry.VpnServer))
+        {
+            var remote = VpnClientLauncherService.TryExtractRemoteServerFromOvpnFile(filePath);
+            if (!string.IsNullOrWhiteSpace(remote))
+                _vm.EditingEntry.VpnServer = remote;
+        }
+    }
+
+    private void VpnAppPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = VpnAppPresetButton,
+            Placement = PlacementMode.Bottom
+        };
+
+        foreach (var preset in VpnClientLauncherService.CommonVpnClientPresets)
+        {
+            var label = preset == "VPN do Windows" ? L.Text("VPN do Windows") : preset;
+            var item = new MenuItem { Header = label };
+            var captured = preset;
+            item.Click += (_, _) =>
+            {
+                _vm.EditingEntry.VpnApp = captured;
+                VpnAppTextBox.Focus();
+                VpnAppTextBox.CaretIndex = VpnAppTextBox.Text.Length;
+            };
+            menu.Items.Add(item);
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void BrowseVpnApp_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = L.Text("Selecionar Cliente ou Perfil VPN"),
+            Filter = L.Text("Clientes e Perfis VPN (*.exe;*.lnk;*.ovpn)|*.exe;*.lnk;*.ovpn|Todos os arquivos (*.*)|*.*"),
+            CheckFileExists = true
+        };
+
+        if (dlg.ShowDialog(this) == true)
+        {
+            if (dlg.FileName.EndsWith(".ovpn", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplySelectedOvpnFile(dlg.FileName);
+            }
+            else
+            {
+                _vm.EditingEntry.VpnApp = dlg.FileName;
+            }
+        }
     }
 
     // =========================================================================

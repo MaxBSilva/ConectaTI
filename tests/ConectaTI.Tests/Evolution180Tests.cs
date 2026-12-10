@@ -146,7 +146,9 @@ public sealed class Evolution180Tests : IDisposable
                 // 3. Adaptação responsiva da barra superior em janela estreita (480px com fonte 18) vs larga (1000px com fonte 12.5)
                 settingsService.Current.FontSize = 18;
                 window.UpdateAdaptiveHeaderAndPaneBounds(480);
-                Assert.Equal(Visibility.Collapsed, ((Button)window.FindName("ImportRdpButton")).Visibility);
+                Assert.Equal(Visibility.Visible, ((Button)window.FindName("ImportRdpButton")).Visibility);
+                Assert.Equal(Visibility.Visible, ((System.Windows.Controls.Primitives.ToggleButton)window.FindName("AlwaysOnTopHeaderButton")).Visibility);
+                Assert.Equal(Visibility.Visible, ((Button)window.FindName("CheckUpdatesHeaderButton")).Visibility);
                 Assert.Equal(Visibility.Collapsed, ((Button)window.FindName("BatchEditButton")).Visibility);
                 Assert.Equal(Visibility.Visible, ((Button)window.FindName("TopOverflowButton")).Visibility);
                 Assert.Equal(Visibility.Visible, ((TextBlock)window.FindName("ThemeButtonLabel")).Visibility);
@@ -155,6 +157,8 @@ public sealed class Evolution180Tests : IDisposable
                 settingsService.Current.FontSize = 12.5;
                 window.UpdateAdaptiveHeaderAndPaneBounds(1000);
                 Assert.Equal(Visibility.Visible, ((Button)window.FindName("ImportRdpButton")).Visibility);
+                Assert.Equal(Visibility.Visible, ((System.Windows.Controls.Primitives.ToggleButton)window.FindName("AlwaysOnTopHeaderButton")).Visibility);
+                Assert.Equal(Visibility.Visible, ((Button)window.FindName("CheckUpdatesHeaderButton")).Visibility);
                 Assert.Equal(Visibility.Visible, ((Button)window.FindName("BatchEditButton")).Visibility);
                 Assert.Equal(Visibility.Visible, ((TextBlock)window.FindName("ThemeButtonLabel")).Visibility);
                 Assert.Equal(Visibility.Visible, ((TextBlock)window.FindName("SettingsButtonLabel")).Visibility);

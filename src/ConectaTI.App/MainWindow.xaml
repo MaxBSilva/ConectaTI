@@ -114,6 +114,50 @@
                             Margin="0,0,6,0"
                             ToolTip="{loc:Loc Text5AD394933E8E}"/>
 
+                    <ToggleButton x:Name="AlwaysOnTopHeaderButton"
+                                  Click="AlwaysOnTopHeaderButton_Click"
+                                  Style="{DynamicResource HeaderSecondaryToggleButtonStyle}"
+                                  Margin="0,0,6,0"
+                                  ToolTip="{loc:Loc Text5A2E134FD61F}"
+                                  AutomationProperties.Name="{loc:Loc Text5A2E134FD61F}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="12"
+                                  Height="12"
+                                  Stretch="Uniform"
+                                  SnapsToDevicePixels="True"
+                                  VerticalAlignment="Center"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                                  Data="M 9,2 L 15,2 L 14,7 L 17,10 L 17,12 L 13,12 L 13,19 L 12,22 L 11,19 L 11,12 L 7,12 L 7,10 L 10,7 Z"/>
+                            <TextBlock x:Name="AlwaysOnTopButtonLabel"
+                                       Text="{loc:Loc Text5A2E134FD61F}"
+                                       Margin="5,0,0,0"
+                                       FontSize="{DynamicResource Font12}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ToggleButton>
+
+                    <Button x:Name="CheckUpdatesHeaderButton"
+                            Click="CheckUpdatesHeaderButton_Click"
+                            Style="{DynamicResource HeaderSecondaryButtonStyle}"
+                            Margin="0,0,6,0"
+                            ToolTip="{loc:Loc Text2A2A2B8CE89E}"
+                            AutomationProperties.Name="{loc:Loc Text2A2A2B8CE89E}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="13"
+                                  Height="13"
+                                  Stretch="Uniform"
+                                  SnapsToDevicePixels="True"
+                                  VerticalAlignment="Center"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M 12,3 A 9,9 0 1 0 20.48,15 L 18.4,14.2 A 6.8,6.8 0 1 1 12,5.2 C 13.9,5.2 15.6,6.0 16.8,7.3 L 14.2,9.8 L 21,9.8 L 21,3 L 18.4,5.6 A 9,9 0 0 0 12,3 Z"/>
+                            <TextBlock x:Name="CheckUpdatesButtonLabel"
+                                       Text="{loc:Loc Text2A2A2B8CE89E}"
+                                       Margin="5,0,0,0"
+                                       FontSize="{DynamicResource Font12}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
                     <Button x:Name="BatchEditButton"
                             Content="{loc:Loc Text3B11819721B7}"
                             Click="BatchEdit_Click"
@@ -149,6 +193,7 @@
                                 <MenuItem Header="{loc:Loc TextAE29611184C1}" Click="QuickTextsButton_Click"/>
                                 <MenuItem x:Name="MenuToggleThemeItem" Header="{loc:Loc Text04F9F0A78DBE}" Command="{Binding ToggleThemeCommand}" ToolTip="{Binding ThemeToggleToolTip}"/>
                                 <MenuItem x:Name="MenuAlwaysOnTopItem" Header="{loc:Loc Text5A2E134FD61F}" IsCheckable="True" Click="ToggleAlwaysOnTop_Click"/>
+                                <MenuItem Header="{loc:Loc Text2A2A2B8CE89E}" Click="CheckUpdatesHeaderButton_Click"/>
                                 <Separator/>
                                 <MenuItem Header="{loc:Loc Text7A379B5A9C3F}" Click="ImportRdp_Click"/>
                                 <MenuItem Header="{loc:Loc Text3B11819721B7}" Click="BatchEdit_Click" IsEnabled="{Binding CanBatchEdit}"/>
@@ -157,6 +202,8 @@
                                 <MenuItem Header="{loc:Loc TextF68E4F381086}" Click="OpenCredentialsFromHeader_Click"/>
                                 <Separator/>
                                 <MenuItem Header="{loc:Loc Text5519670C5987}" Click="OpenShortcutsTab_Click"/>
+                                <Separator x:Name="MenuRestartAsAdminSeparator"/>
+                                <MenuItem x:Name="MenuRestartAsAdminItem" Header="{loc:Loc Text284A2EAF964F}" Click="RestartAsAdmin_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
@@ -436,6 +483,7 @@
                             <MenuItem Header="{loc:Loc Text4164CBC3F186}" Click="MenuDelete_Click" Visibility="{Binding IsTrashMode, Converter={StaticResource BoolToVis}}"/>
                             <MenuItem Header="{loc:Loc TextD7017B73BD1E}" Click="MenuEmptyTrash_Click" Visibility="{Binding IsTrashMode, Converter={StaticResource BoolToVis}}"/>
                             <Separator/>
+                            <MenuItem Header="{loc:Loc Text7967C2DF48CA}" Click="MenuOpenVpn_Click" IsEnabled="{Binding CanOpenVpnClient}"/>
                             <MenuItem Header="{loc:Loc TextE5F454CC6361}" Click="MenuTestConnection_Click"/>
                             <MenuItem Header="{loc:Loc Text51FC562A8C0A}" Click="MenuCopyAddressOnly_Click" IsEnabled="{Binding CanCopySelectedAddress}"/>
                             <MenuItem Header="{loc:Loc TextF401E192756A}" Click="MenuCopyPersistedUser_Click" IsEnabled="{Binding CanCopyPersistedUser}"/>
@@ -871,24 +919,35 @@
                                   SelectedValue="{Binding SelectedConnectionType, Mode=TwoWay}"
                                   Margin="0,0,0,10"/>
 
-                        <!-- 7. Ações Principais: Conectar, Salvar e Menu discreto (•••) -->
-                        <WrapPanel Margin="0,0,0,8">
-                            <!-- Conectar (Botão Principal em Destaque) -->
-                            <Button Command="{Binding ConnectCommand}"
+                        <!-- 7. Ações Principais alinhadas de ponta a ponta: Conectar | Salvar | ••• e Conectar VPN logo abaixo -->
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.2*"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Conectar (Botão Principal em Destaque - RDP/SSH/SFTP/VNC) -->
+                            <Button x:Name="ConnectMainButton"
+                                    Grid.Column="0"
+                                    Command="{Binding ConnectCommand}"
                                     Style="{DynamicResource PrimaryButtonStyle}"
-                                    Padding="18,6"
-                                    Margin="0,0,8,4"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="12,6"
                                     ToolTip="{loc:Loc Text76D0D8DA1D7C}"
                                     AutomationProperties.Name="{loc:Loc Text3B0B0FDFE2E3}">
-                                <TextBlock TextWrapping="Wrap" Text="{loc:Loc Text3B0B0FDFE2E3}" FontSize="{DynamicResource Font13}" FontWeight="SemiBold"/>
+                                <TextBlock TextWrapping="Wrap" TextAlignment="Center" Text="{loc:Loc Text3B0B0FDFE2E3}" FontSize="{DynamicResource Font13}" FontWeight="SemiBold"/>
                             </Button>
 
                             <!-- Salvar (com destaque âmbar e texto explícito quando há alterações pendentes) -->
                             <Button x:Name="SaveConnectionButton"
+                                    Grid.Column="2"
                                     Click="SaveButton_Click"
                                     IsEnabled="{Binding CanSave}"
-                                    Padding="14,6"
-                                    Margin="0,0,8,4"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="10,6"
                                     ToolTip="{loc:Loc TextCFB546213C60}"
                                     AutomationProperties.Name="{loc:Loc TextAEF7CD5B2081}">
                                 <Button.Style>
@@ -903,14 +962,14 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Button.Style>
-                                <TextBlock Text="{Binding SaveButtonText}" FontSize="{DynamicResource Font12_5}"/>
+                                <TextBlock Text="{Binding SaveButtonText}" TextAlignment="Center" FontSize="{DynamicResource Font12_5}"/>
                             </Button>
 
-                            <!-- Menu Discreto para Duplicar, Excluir e Testar Conexão -->
+                            <!-- Menu Discreto alinhado à extrema direita para Duplicar, Excluir e Testar Conexão -->
                             <Button x:Name="MoreActionsButton"
+                                    Grid.Column="4"
                                     Click="MoreActionsButton_Click"
                                     Padding="10,6"
-                                    Margin="0,0,0,4"
                                     ToolTip="{loc:Loc Text289CA5B692D9}">
                                 <TextBlock Text="•••" FontSize="{DynamicResource Font12}" FontWeight="Bold"/>
                                 <Button.ContextMenu>
@@ -918,12 +977,28 @@
                                         <MenuItem Header="{loc:Loc Text38101476AF05}" Click="MenuDuplicate_Click"/>
                                         <MenuItem Header="{loc:Loc Text138CC6F361D2}" Click="MenuDelete_Click"/>
                                         <Separator/>
+                                        <MenuItem Header="{loc:Loc Text7967C2DF48CA}" Click="MenuOpenVpn_Click" IsEnabled="{Binding CanOpenVpnClient}"/>
                                         <MenuItem Header="{loc:Loc TextE5F454CC6361}" Click="MenuTestConnection_Click"/>
                                         <MenuItem Header="{loc:Loc Text94B925D07059}" Click="MenuCopyHostPort_Click"/>
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>
-                        </WrapPanel>
+                        </Grid>
+
+                        <!-- Conectar VPN (logo abaixo de Conectar, alinhado na largura total quando o cliente possui VPN configurada) -->
+                        <Button x:Name="ConnectVpnMainButton"
+                                Command="{Binding OpenVpnClientCommand}"
+                                Visibility="{Binding EditingEntry.HasVpnConfigured, Converter={StaticResource BoolToVis}}"
+                                HorizontalAlignment="Stretch"
+                                Background="{DynamicResource SuccessSurfaceBrush}"
+                                BorderBrush="{DynamicResource SuccessBrush}"
+                                Foreground="{DynamicResource SuccessBrush}"
+                                Padding="12,6"
+                                Margin="0,0,0,6"
+                                ToolTip="{loc:Loc Text660D5FC169FE}"
+                                AutomationProperties.Name="{loc:Loc Text7967C2DF48CA}">
+                            <TextBlock TextWrapping="Wrap" TextAlignment="Center" Text="{loc:Loc Text7967C2DF48CA}" FontSize="{DynamicResource Font12_5}" FontWeight="SemiBold"/>
+                        </Button>
 
                         <Button Command="{Binding CopyAllDataCommand}"
                                 HorizontalAlignment="Stretch"
@@ -965,12 +1040,246 @@
                                 Margin="0,0,0,10"
                                 Padding="10,4"/>
 
-                        <!-- 8. "Mais opções" (Expander recolhido por padrão) -->
-                        <Expander Header="{loc:Loc Text5D951376C42F}"
+                        <!-- 8. Bloco Opcional: VPN do cliente (posicionado acima de "Mais opções") -->
+                        <Expander x:Name="ClientVpnExpander"
                                   IsExpanded="False"
                                   Foreground="{DynamicResource PrimaryTextBrush}"
                                   FontSize="{DynamicResource Font12}"
                                   Margin="0,0,0,8">
+                            <Expander.Header>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc Text0120E59D18C6}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding EditingEntry.VpnStatusBadge}"
+                                               Foreground="{DynamicResource SuccessBrush}"
+                                               FontWeight="SemiBold"
+                                               FontSize="{DynamicResource Font11}"
+                                               Margin="8,0,0,0"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Expander.Header>
+                            <Border Style="{DynamicResource SectionCardBorderStyle}" Margin="0,4,0,0">
+                                <StackPanel>
+                                    <!-- Nome da VPN / Perfil (.ovpn) -->
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc TextA4A2EF0A67A1}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="VpnNameTextBox"
+                                                 Grid.Column="0"
+                                                 Text="{Binding EditingEntry.VpnName, UpdateSourceTrigger=PropertyChanged}"
+                                                 FontSize="{DynamicResource Font12}"
+                                                 Padding="5,3"/>
+                                        <Button x:Name="VpnProfilePresetButton"
+                                                Grid.Column="1"
+                                                Content="▾"
+                                                Click="VpnProfilePresetButton_Click"
+                                                Padding="7,3"
+                                                Margin="4,0,0,0"
+                                                ToolTip="{loc:Loc TextCB278E7A042A}"/>
+                                        <Button Grid.Column="2"
+                                                Content="📋"
+                                                ToolTip="{loc:Loc TextFDADA95F7ABC}"
+                                                Command="{Binding CopyVpnNameCommand}"
+                                                Padding="6,3"
+                                                Margin="4,0,0,0"
+                                                Cursor="Hand"/>
+                                    </Grid>
+
+                                    <!-- Aplicativo -->
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc Text23ECCE63EAEA}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="VpnAppTextBox"
+                                                 Grid.Column="0"
+                                                 Text="{Binding EditingEntry.VpnApp, UpdateSourceTrigger=PropertyChanged}"
+                                                 FontSize="{DynamicResource Font12}"
+                                                 Padding="5,3"/>
+                                        <Button x:Name="VpnAppPresetButton"
+                                                Grid.Column="1"
+                                                Content="▾"
+                                                Click="VpnAppPresetButton_Click"
+                                                Padding="7,3"
+                                                Margin="4,0,0,0"
+                                                ToolTip="{loc:Loc Text57349A09D81B}"/>
+                                        <Button x:Name="BrowseVpnAppButton"
+                                                Grid.Column="2"
+                                                Content="..."
+                                                Click="BrowseVpnApp_Click"
+                                                Padding="8,3"
+                                                Margin="4,0,0,0"
+                                                ToolTip="{loc:Loc Text0D4B69604D7F}"/>
+                                    </Grid>
+
+                                    <!-- Servidor / IP[:porta] -->
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc Text28E4CE98A862}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding EditingEntry.VpnServer, UpdateSourceTrigger=PropertyChanged}"
+                                                 FontFamily="Consolas"
+                                                 FontSize="{DynamicResource Font12}"
+                                                 Padding="5,3"/>
+                                        <Button Grid.Column="1"
+                                                Content="📋"
+                                                ToolTip="{loc:Loc TextD23258F58F26}"
+                                                Command="{Binding CopyVpnServerCommand}"
+                                                Padding="6,3"
+                                                Margin="4,0,0,0"
+                                                Cursor="Hand"/>
+                                    </Grid>
+
+                                    <!-- Usuário da VPN (manual e opcional — preenche apenas se a VPN pedir) -->
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc TextA9428D95E85A}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="VpnUsernameTextBox"
+                                                 Grid.Column="0"
+                                                 Text="{Binding EditingEntry.VpnUsername, UpdateSourceTrigger=PropertyChanged}"
+                                                 FontSize="{DynamicResource Font12}"
+                                                 Padding="5,3"/>
+                                        <Button Grid.Column="1"
+                                                Content="📋"
+                                                Command="{Binding CopyVpnUsernameCommand}"
+                                                IsEnabled="{Binding CanCopyVpnUsername}"
+                                                Padding="6,3"
+                                                Margin="4,0,0,0"
+                                                Cursor="Hand"
+                                                ToolTip="{loc:Loc TextE912424FC627}"/>
+                                    </Grid>
+
+                                    <!-- Senha da VPN (manual e opcional — criptografada no cofre ao salvar) -->
+                                    <WrapPanel Margin="0,0,0,3">
+                                        <TextBlock TextWrapping="Wrap"
+                                                   Text="{Binding VpnPasswordFieldLabel}"
+                                                   FontSize="{DynamicResource Font11}"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   Margin="0,0,8,0"
+                                                   VerticalAlignment="Center"/>
+                                        <Border CornerRadius="3"
+                                                Padding="5,1"
+                                                Background="{DynamicResource SurfaceAltBrush}"
+                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                BorderThickness="1"
+                                                VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding VpnPasswordStatusIcon}"
+                                                           FontSize="{DynamicResource Font10_5}"
+                                                           FontWeight="Bold"
+                                                           Foreground="{Binding VpnPasswordStateBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,4,0"/>
+                                                <TextBlock Text="{Binding SavedVpnPasswordBadgeText}"
+                                                           TextWrapping="Wrap"
+                                                           FontSize="{DynamicResource Font10_5}"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{Binding VpnPasswordStateBrush}"
+                                                           VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Button Content="{loc:Loc TextA3037DC71A43}"
+                                                Click="RemoveVpnPasswordButton_Click"
+                                                Visibility="{Binding HasSavedVpnPassword, Converter={StaticResource BoolToVis}}"
+                                                Padding="6,1"
+                                                FontSize="{DynamicResource Font10_5}"
+                                                Margin="6,0,0,0"
+                                                ToolTip="{loc:Loc TextAEA32E14CAD0}"/>
+                                    </WrapPanel>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Campo Mascarado (PasswordBox da VPN) -->
+                                        <Grid Grid.Column="0" Visibility="{Binding IsVpnPasswordRevealed, Converter={StaticResource InverseBoolToVis}}">
+                                            <PasswordBox x:Name="InlineVpnPasswordBox"
+                                                         PasswordChanged="InlineVpnPasswordBox_PasswordChanged"
+                                                         FontSize="{DynamicResource Font12}"/>
+                                            <TextBlock x:Name="VpnPasswordBulletsPlaceholder"
+                                                       Text="••••••••••••"
+                                                       IsHitTestVisible="False"
+                                                       VerticalAlignment="Center"
+                                                       Margin="9,0,0,0"
+                                                       FontSize="{DynamicResource Font12_5}"
+                                                       Foreground="{DynamicResource MutedTextBrush}"/>
+                                        </Grid>
+
+                                        <!-- Campo Revelado em Texto Puro (quando acionado o botão de olho da VPN) -->
+                                        <TextBox x:Name="RevealedVpnPasswordTextBox"
+                                                 Grid.Column="0"
+                                                 TextChanged="RevealedVpnPasswordTextBox_TextChanged"
+                                                 Visibility="{Binding IsVpnPasswordRevealed, Converter={StaticResource BoolToVis}}"
+                                                 FontSize="{DynamicResource Font12}"/>
+
+                                        <!-- Botão Mostrar / Ocultar Senha da VPN -->
+                                        <Button Grid.Column="1"
+                                                Click="ToggleVpnPasswordRevealButton_Click"
+                                                Style="{DynamicResource IconCopyButtonStyle}"
+                                                Margin="4,0,0,0"
+                                                VerticalAlignment="Center"
+                                                ToolTip="{loc:Loc Text7806256BFFFE}">
+                                            <TextBlock Text="👁" FontSize="{DynamicResource Font12}"/>
+                                        </Button>
+
+                                        <!-- Botão Copiar Senha da VPN -->
+                                        <Button Grid.Column="2"
+                                                Command="{Binding CopyVpnPasswordCommand}"
+                                                IsEnabled="{Binding CanCopyVpnPassword}"
+                                                Style="{DynamicResource IconCopyButtonStyle}"
+                                                Margin="2,0,0,0"
+                                                VerticalAlignment="Center"
+                                                ToolTip="{loc:Loc Text719170742EB5}">
+                                            <TextBlock Text="📋" FontSize="{DynamicResource Font11}"/>
+                                        </Button>
+                                    </Grid>
+
+                                    <!-- Observações -->
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc TextC01DDBEAAB7C}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding EditingEntry.VpnNotes, UpdateSourceTrigger=PropertyChanged}"
+                                             Height="{DynamicResource VpnNotesHeight}"
+                                             TextWrapping="Wrap"
+                                             AcceptsReturn="True"
+                                             VerticalContentAlignment="Top"
+                                             VerticalScrollBarVisibility="Auto"
+                                             FontSize="{DynamicResource Font12}"
+                                             Margin="0,0,0,8"/>
+
+                                    <Button x:Name="OpenVpnCardButton"
+                                            Content="{loc:Loc Text7967C2DF48CA}"
+                                            Command="{Binding OpenVpnClientCommand}"
+                                            Background="{DynamicResource SuccessSurfaceBrush}"
+                                            BorderBrush="{DynamicResource SuccessBrush}"
+                                            Foreground="{DynamicResource SuccessBrush}"
+                                            HorizontalAlignment="Left"
+                                            Padding="12,5"
+                                            FontWeight="SemiBold"
+                                            ToolTip="{loc:Loc Text660D5FC169FE}"/>
+                                </StackPanel>
+                            </Border>
+                        </Expander>
+
+                        <!-- 9. "Mais opções" (Expander recolhido por padrão, posicionado abaixo de VPN do cliente) -->
+                        <Expander x:Name="MoreOptionsExpander"
+                                  Header="{loc:Loc Text5D951376C42F}"
+                                  IsExpanded="False"
+                                  Foreground="{DynamicResource PrimaryTextBrush}"
+                                  FontSize="{DynamicResource Font12}"
+                                  Margin="0,0,0,10">
                             <Border Style="{DynamicResource SectionCardBorderStyle}" Margin="0,4,0,0">
                                 <StackPanel>
                                     <!-- Cliente e Grupo -->
@@ -1102,85 +1411,6 @@
                                         <TextBlock TextWrapping="Wrap" Text="{loc:Loc Text7B3218B5EEBD}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
                                         <TextBox Text="{Binding EditingEntry.VncParameters, UpdateSourceTrigger=PropertyChanged}" FontSize="{DynamicResource Font12}" Padding="5,3"/>
                                     </StackPanel>
-                                </StackPanel>
-                            </Border>
-                        </Expander>
-
-                        <!-- Bloco Opcional: VPN do cliente -->
-                        <Expander IsExpanded="False"
-                                  Foreground="{DynamicResource PrimaryTextBrush}"
-                                  FontSize="{DynamicResource Font12}"
-                                  Margin="0,0,0,10">
-                            <Expander.Header>
-                                <DockPanel HorizontalAlignment="Stretch">
-                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc Text0120E59D18C6}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding EditingEntry.VpnStatusBadge}"
-                                               Foreground="{DynamicResource SuccessBrush}"
-                                               FontWeight="SemiBold"
-                                               FontSize="{DynamicResource Font11}"
-                                               Margin="8,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </DockPanel>
-                            </Expander.Header>
-                            <Border Style="{DynamicResource SectionCardBorderStyle}" Margin="0,4,0,0">
-                                <StackPanel>
-                                    <!-- Nome da VPN -->
-                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc TextA4A2EF0A67A1}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
-                                    <Grid Margin="0,0,0,8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox Grid.Column="0"
-                                                 Text="{Binding EditingEntry.VpnName, UpdateSourceTrigger=PropertyChanged}"
-                                                 FontSize="{DynamicResource Font12}"
-                                                 Padding="5,3"/>
-                                        <Button Grid.Column="1"
-                                                Content="📋"
-                                                ToolTip="{loc:Loc TextFDADA95F7ABC}"
-                                                Command="{Binding CopyVpnNameCommand}"
-                                                Padding="6,3"
-                                                Margin="4,0,0,0"
-                                                Cursor="Hand"/>
-                                    </Grid>
-
-                                    <!-- Aplicativo -->
-                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc Text23ECCE63EAEA}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding EditingEntry.VpnApp, UpdateSourceTrigger=PropertyChanged}"
-                                             FontSize="{DynamicResource Font12}"
-                                             Padding="5,3"
-                                             Margin="0,0,0,8"/>
-
-                                    <!-- Servidor / IP[:porta] -->
-                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc Text28E4CE98A862}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
-                                    <Grid Margin="0,0,0,8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox Grid.Column="0"
-                                                 Text="{Binding EditingEntry.VpnServer, UpdateSourceTrigger=PropertyChanged}"
-                                                 FontFamily="Consolas"
-                                                 FontSize="{DynamicResource Font12}"
-                                                 Padding="5,3"/>
-                                        <Button Grid.Column="1"
-                                                Content="📋"
-                                                ToolTip="{loc:Loc TextD23258F58F26}"
-                                                Command="{Binding CopyVpnServerCommand}"
-                                                Padding="6,3"
-                                                Margin="4,0,0,0"
-                                                Cursor="Hand"/>
-                                    </Grid>
-
-                                    <!-- Observações -->
-                                    <TextBlock TextWrapping="Wrap" Text="{loc:Loc TextC01DDBEAAB7C}" FontSize="{DynamicResource Font11}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding EditingEntry.VpnNotes, UpdateSourceTrigger=PropertyChanged}"
-                                             Height="{DynamicResource VpnNotesHeight}"
-                                             TextWrapping="Wrap"
-                                             AcceptsReturn="True"
-                                             VerticalContentAlignment="Top"
-                                             VerticalScrollBarVisibility="Auto"
-                                             FontSize="{DynamicResource Font12}"/>
                                 </StackPanel>
                             </Border>
                         </Expander>
