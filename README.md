@@ -1,12 +1,14 @@
 # ConectaTI
 
-Versão **2.3.0**. O painel **Textos rápidos** exibe a tecla de ativação configurada (**Scroll Lock** por padrão) e usa a mesma versão do executável `ConectaTI.exe`. Consulte [CONTEXTO.md](CONTEXTO.md) e [ARQUITETURA.md](ARQUITETURA.md).
+Versão **2.3.1**. O painel **Textos rápidos** exibe a tecla de ativação configurada (**Scroll Lock** por padrão) e usa a mesma versão do executável `ConectaTI.exe`. Consulte [CONTEXTO.md](CONTEXTO.md) e [ARQUITETURA.md](ARQUITETURA.md).
 
 Em **Configurações → Geral**, na barra superior ou no painel **Textos rápidos**, use **Buscar atualizações** para consultar a Release estável em `MaxBSilva/ConectaTI`. As Releases usam os anexos `ConectaTI-<versão>-win-x64.zip` e `release-manifest.json` (gerados automaticamente por `tools/Publish-Release.ps1` e pelo workflow `.github/workflows/release.yml`). O ZIP contém apenas `ConectaTI.exe`.
 
-## Novidades da 2.3.0
+## Novidades da 2.3.1
 
 - **Seletor proporcional com busca e barra de rolagem para perfis VPN**: Ao clicar em `▾` no campo **Nome da VPN**, o ConectaTI abre uma caixa fixa centralizada e proporcional ao tamanho da janela (nunca saindo da tela), com filtro instantâneo (nome, aplicativo ou servidor), barra de rolagem vertical para dezenas de perfis locais, seleção com 1 clique ou teclado (`↓`/`Enter`/`Esc`) e botão **Procurar arquivo .ovpn...** no rodapé, além de rolagem automática de proteção no template global de `ContextMenu`.
+
+## Novidades da 2.3.0
 - **Etiqueta WTS/RDP compacta, translúcida e sem IP**: A etiqueta flutuante *click-through* no canto superior esquerdo das sessões em tela inteira do `mstsc.exe` ficou menor e mais transparente, exibindo apenas o selo de ambiente (`PROD` / `TESTE` / `HML`) e o nome da conexão (sem repetir o IP já mostrado na barra nativa do WTS).
 - **Atalhos fixos na barra superior**: **`+ Nova`**, **`Importar RDP`**, **`Sempre no topo`** (toggle visual com destaque ativo) e **`Buscar atualizações`** permanecem fixos e acessíveis acima da lista de conexões, recolhendo apenas o rótulo para ícone com dica em janelas mais estreitas.
 - **Alinhamento da barra de ações e inversão `VPN do cliente` → `Mais opções`**: Os botões **`Conectar`**, **`Salvar`** e **`•••`** (encostado à extrema direita) ficam alinhados de ponta a ponta aos campos e a **`Copiar todos os dados`**, com **`Conectar VPN`** em largura total logo abaixo de **`Conectar`** quando o acesso possui VPN configurada. O bloco **VPN do cliente** agora aparece acima de **Mais opções**.
