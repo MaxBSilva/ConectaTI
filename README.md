@@ -1,8 +1,14 @@
 # ConectaTI
 
-Versão **2.3.1**. O painel **Textos rápidos** exibe a tecla de ativação configurada (**Scroll Lock** por padrão) e usa a mesma versão do executável `ConectaTI.exe`. Consulte [CONTEXTO.md](CONTEXTO.md) e [ARQUITETURA.md](ARQUITETURA.md).
+Versão **2.3.2**. O painel **Textos rápidos** exibe a tecla de ativação configurada (**Scroll Lock** por padrão) e usa a mesma versão do executável `ConectaTI.exe`. Consulte [CONTEXTO.md](CONTEXTO.md) e [ARQUITETURA.md](ARQUITETURA.md).
 
 Em **Configurações → Geral**, na barra superior ou no painel **Textos rápidos**, use **Buscar atualizações** para consultar a Release estável em `MaxBSilva/ConectaTI`. As Releases usam os anexos `ConectaTI-<versão>-win-x64.zip` e `release-manifest.json` (gerados automaticamente por `tools/Publish-Release.ps1` e pelo workflow `.github/workflows/release.yml`). O ZIP contém apenas `ConectaTI.exe`.
+
+## Novidades da 2.3.2
+
+- **DrayTek Smart VPN Client**: Detecção automática (`SmartVPNClient.exe` e atalho `Smart VPN Client`), abertura elevada via `UseShellExecute = true`, leitura segura de perfis (`profiles.cfg`/XML/Registro sem ler senhas), correspondência pelo campo **Servidor** quando o **Nome da VPN** é genérico e automação dedicada com contorno de UIPI.
+- **OpenVPN Connect**: Leitura rápida de perfis em disco (`config.json` e `profiles\*.ovpn`) complementada por `--list-profiles` com timeout de 4s, restauração confiável de janela Electron na bandeja (ignorando janelas ocultas `0x0`), conexão direta por `--connect-shortcut=<id>` e automação dedicada.
+- **Descoberta universal de VPNs e fluidez**: Busca ampliada no Registro `Uninstall` e atalhos `.lnk` do Menu Iniciar/Área de Trabalho (com resolução segura do `.exe` alvo), fallback automático UAC para erro Win32 `740`, acionamento assíncrono de VPN fora da thread da interface e otimizações de filtragem/agrupamento em `MainViewModel`.
 
 ## Novidades da 2.3.1
 
