@@ -3052,4 +3052,25 @@ Dica: no bloco 'VPN do cliente', use o botão '...' ao lado de Aplicativo para i
   <data name="Text8D200E408F3D" xml:space="preserve">
     <value>A VPN do Windows já está conectada.</value>
   </data>
+  <data name="Text7DA152CEFE13" xml:space="preserve">
+    <value>Perfis VPN detectados</value>
+  </data>
+  <data name="Text2149F8D322C8" xml:space="preserve">
+    <value>Filtrar por nome, aplicativo ou servidor...</value>
+  </data>
+  <data name="Text9869E5F09A34" xml:space="preserve">
+    <value>Buscando perfis VPN configurados...</value>
+  </data>
+  <data name="Text8BB59CE5AF80" xml:space="preserve">
+    <value>Nenhum perfil corresponde ao filtro.</value>
+  </data>
+  <data name="Text29FA798950A2" xml:space="preserve">
+    <value>{0} perfis</value>
+  </data>
+  <data name="TextD59F9267824D" xml:space="preserve">
+    <value>{0} de {1} perfis</value>
+  </data>
+  <data name="Text862BC7533CCD" xml:space="preserve">
+    <value>Limpar filtro</value>
+  </data>
 </root>

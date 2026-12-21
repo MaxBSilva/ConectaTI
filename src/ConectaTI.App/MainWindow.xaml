@@ -1775,5 +1775,177 @@
                        FontSize="{DynamicResource Font11_5}"
                        TextTrimming="CharacterEllipsis"/>
         </Border>
+
+        <!-- ========================================================================= -->
+        <!-- CAIXA FIXA PROPORCIONAL COM ROLAGEM PARA SELEÇÃO DE PERFIS VPN LOCAIS     -->
+        <!-- Sempre contida dentro dos limites do ConectaTI, sem sair da tela          -->
+        <!-- ========================================================================= -->
+        <Grid x:Name="VpnProfilePickerOverlay"
+              Grid.Row="0"
+              Grid.RowSpan="3"
+              Panel.ZIndex="40"
+              Visibility="Collapsed"
+              Background="#66000000"
+              MouseLeftButtonDown="VpnProfilePickerBackdrop_MouseLeftButtonDown">
+            <Border x:Name="VpnProfilePickerCard"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Width="420"
+                    MaxHeight="380"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12"
+                    MouseLeftButtonDown="VpnProfilePickerCard_MouseLeftButtonDown">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.35" Color="#000000"/>
+                </Border.Effect>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Cabeçalho -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right"
+                                Content="✕"
+                                Click="CloseVpnProfilePickerButton_Click"
+                                Style="{DynamicResource IconCopyButtonStyle}"
+                                Padding="6,2"
+                                ToolTip="{loc:Loc Text0F2BD88EF0AC}"
+                                AutomationProperties.Name="{loc:Loc Text0F2BD88EF0AC}"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{loc:Loc Text7DA152CEFE13}"
+                                       FontSize="{DynamicResource Font13_5}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                       VerticalAlignment="Center"/>
+                            <Border Background="{DynamicResource SubtleBadgeBackgroundBrush}"
+                                    CornerRadius="3"
+                                    Padding="6,1"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="VpnProfileCountText"
+                                           FontSize="{DynamicResource Font10_5}"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                            </Border>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Filtro instantâneo -->
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource InputBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Margin="0,0,0,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="⌕"
+                                       VerticalAlignment="Center"
+                                       Margin="7,0,0,1"
+                                       FontSize="{DynamicResource Font13}"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       IsHitTestVisible="False"/>
+                            <TextBox x:Name="VpnProfileFilterBox"
+                                     Grid.Column="1"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Padding="5,4"
+                                     FontSize="{DynamicResource Font12}"
+                                     TextChanged="VpnProfileFilterBox_TextChanged"
+                                     PreviewKeyDown="VpnProfileFilterBox_PreviewKeyDown"
+                                     AutomationProperties.Name="{loc:Loc Text2149F8D322C8}"/>
+                            <TextBlock x:Name="VpnProfileFilterPlaceholder"
+                                       Grid.Column="1"
+                                       Text="{loc:Loc Text2149F8D322C8}"
+                                       IsHitTestVisible="False"
+                                       VerticalAlignment="Center"
+                                       Margin="6,0,0,0"
+                                       FontSize="{DynamicResource Font12}"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <Button x:Name="ClearVpnProfileFilterButton"
+                                    Grid.Column="2"
+                                    Content="✕"
+                                    Click="ClearVpnProfileFilterButton_Click"
+                                    Visibility="Collapsed"
+                                    Style="{DynamicResource IconCopyButtonStyle}"
+                                    Padding="5,2"
+                                    Margin="0,0,2,0"
+                                    ToolTip="{loc:Loc Text862BC7533CCD}"
+                                    AutomationProperties.Name="{loc:Loc Text862BC7533CCD}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Lista rolável de perfis VPN -->
+                    <Grid Grid.Row="2" MinHeight="110">
+                        <ListBox x:Name="VpnProfilesListBox"
+                                 Background="{DynamicResource SurfaceAltBrush}"
+                                 BorderBrush="{DynamicResource BorderBrush}"
+                                 BorderThickness="1"
+                                 Padding="3"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ScrollViewer.CanContentScroll="True"
+                                 HorizontalContentAlignment="Stretch"
+                                 PreviewKeyDown="VpnProfilesListBox_PreviewKeyDown"
+                                 PreviewMouseLeftButtonUp="VpnProfilesListBox_PreviewMouseLeftButtonUp">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,3" ToolTip="{Binding MenuHeader}">
+                                        <TextBlock Text="{Binding ProfileName}"
+                                                   FontSize="{DynamicResource Font12}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding SecondarySubtitle}"
+                                                   FontSize="{DynamicResource Font10_5}"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="0,1,0,0"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock x:Name="VpnProfileEmptyStateText"
+                                   Text="{loc:Loc Text9869E5F09A34}"
+                                   Visibility="Collapsed"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="16"
+                                   FontSize="{DynamicResource Font12}"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    </Grid>
+
+                    <!-- Rodapé fixo -->
+                    <DockPanel Grid.Row="3" Margin="0,8,0,0" LastChildFill="False">
+                        <Button DockPanel.Dock="Left"
+                                x:Name="VpnProfilePickerBrowseOvpnButton"
+                                Content="{loc:Loc TextE55273794580}"
+                                Click="VpnProfilePickerBrowseOvpnButton_Click"
+                                Padding="10,5"
+                                FontSize="{DynamicResource Font12}"/>
+                        <Button DockPanel.Dock="Right"
+                                Content="{loc:Loc Text0F2BD88EF0AC}"
+                                Click="CloseVpnProfilePickerButton_Click"
+                                Padding="12,5"
+                                FontSize="{DynamicResource Font12}"/>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

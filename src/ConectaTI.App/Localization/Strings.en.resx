@@ -3052,4 +3052,25 @@ Tip: in the 'Client VPN' section, use the '...' button next to Application to po
   <data name="Text8D200E408F3D" xml:space="preserve">
     <value>Windows VPN is already connected.</value>
   </data>
+  <data name="Text7DA152CEFE13" xml:space="preserve">
+    <value>Detected VPN profiles</value>
+  </data>
+  <data name="Text2149F8D322C8" xml:space="preserve">
+    <value>Filter by name, app, or server...</value>
+  </data>
+  <data name="Text9869E5F09A34" xml:space="preserve">
+    <value>Scanning configured VPN profiles...</value>
+  </data>
+  <data name="Text8BB59CE5AF80" xml:space="preserve">
+    <value>No profiles match the filter.</value>
+  </data>
+  <data name="Text29FA798950A2" xml:space="preserve">
+    <value>{0} profiles</value>
+  </data>
+  <data name="TextD59F9267824D" xml:space="preserve">
+    <value>{0} of {1} profiles</value>
+  </data>
+  <data name="Text862BC7533CCD" xml:space="preserve">
+    <value>Clear filter</value>
+  </data>
 </root>

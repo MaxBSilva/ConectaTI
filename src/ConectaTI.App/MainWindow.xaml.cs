@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     private bool _isWindowClosingOrClosed;
     private UpdateCheckResult? _pendingStartupUpdateResult;
     private bool _startupUpdateCheckStarted;
+    private IReadOnlyList<DiscoveredVpnProfile> _allDiscoveredVpnProfiles = [];
+    private int _vpnProfilePickerOpenGeneration;
 
     public HotKeyTextService QuickTextsService => _quickTextsService;
     public bool IsQuickTextsPanelOpen { get; private set; }
@@ -393,6 +395,28 @@ public partial class MainWindow : Window
     private void RootLayoutGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         UpdateAdaptiveHeaderAndPaneBounds(e.NewSize.Width);
+        UpdateVpnProfilePickerBounds(e.NewSize.Width, e.NewSize.Height);
+    }
+
+    public static (double Width, double MaxHeight) CalculateVpnProfilePickerBounds(double windowWidth, double windowHeight)
+    {
+        var safeW = windowWidth > 0 ? windowWidth : 620;
+        var safeH = windowHeight > 0 ? windowHeight : 500;
+        var maxAllowedW = Math.Max(220, safeW - 24);
+        var maxAllowedH = Math.Max(180, safeH - 28);
+        var width = Math.Clamp(Math.Round(safeW - 36), Math.Min(260, maxAllowedW), Math.Min(520, maxAllowedW));
+        var maxHeight = Math.Clamp(Math.Round(safeH * 0.72), Math.Min(220, maxAllowedH), Math.Min(480, maxAllowedH));
+        return (width, maxHeight);
+    }
+
+    private void UpdateVpnProfilePickerBounds(double availableWidth, double availableHeight)
+    {
+        if (VpnProfilePickerCard == null)
+            return;
+
+        var (width, maxHeight) = CalculateVpnProfilePickerBounds(availableWidth, availableHeight);
+        VpnProfilePickerCard.Width = width;
+        VpnProfilePickerCard.MaxHeight = maxHeight;
     }
 
     public void UpdateAdaptiveHeaderAndPaneBounds(double availableWidth)
@@ -596,6 +620,16 @@ public partial class MainWindow : Window
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (VpnProfilePickerOverlay?.Visibility == Visibility.Visible)
+        {
+            if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                CloseVpnProfilePicker();
+            }
+            return;
+        }
+
         if (QuickTextShortcutBox.IsKeyboardFocusWithin || QuickTextTriggerKeyBox.IsKeyboardFocusWithin)
             return;
 
@@ -1139,40 +1173,204 @@ public partial class MainWindow : Window
         await _vm.OpenVpnClientAsync();
     }
 
-    private void VpnProfilePresetButton_Click(object sender, RoutedEventArgs e)
-    {
-        var menu = new ContextMenu
-        {
-            PlacementTarget = VpnProfilePresetButton,
-            Placement = PlacementMode.Bottom
-        };
+    private async void VpnProfilePresetButton_Click(object sender, RoutedEventArgs e)
+        => await OpenVpnProfilePickerAsync();
 
-        var profiles = _vm.VpnLauncherService.DiscoverInstalledVpnProfiles();
-        if (profiles.Count == 0)
+    public async Task OpenVpnProfilePickerAsync(IReadOnlyList<DiscoveredVpnProfile>? profilesOverride = null)
+    {
+        var generation = ++_vpnProfilePickerOpenGeneration;
+
+        var hostWidth = RootLayoutGrid.ActualWidth > 0 ? RootLayoutGrid.ActualWidth : Width;
+        var hostHeight = RootLayoutGrid.ActualHeight > 0 ? RootLayoutGrid.ActualHeight : Height;
+        UpdateVpnProfilePickerBounds(hostWidth, hostHeight);
+
+        VpnProfileFilterBox.Text = string.Empty;
+        VpnProfileFilterPlaceholder.Visibility = Visibility.Visible;
+        ClearVpnProfileFilterButton.Visibility = Visibility.Collapsed;
+        VpnProfilesListBox.ItemsSource = null;
+        VpnProfileCountText.Text = L.Format("{0} perfis", 0);
+        VpnProfileEmptyStateText.Text = L.Text("Buscando perfis VPN configurados...");
+        VpnProfileEmptyStateText.Visibility = Visibility.Visible;
+        VpnProfilePickerOverlay.Visibility = Visibility.Visible;
+
+        IReadOnlyList<DiscoveredVpnProfile> profiles;
+        try
         {
-            menu.Items.Add(new MenuItem
-            {
-                Header = L.Text("Nenhum perfil local (.ovpn, FortiClient, OpenConnect ou Windows) detectado"),
-                IsEnabled = false
-            });
+            profiles = profilesOverride
+                ?? await Task.Run(() => _vm.VpnLauncherService.DiscoverInstalledVpnProfiles());
         }
-        else
+        catch
         {
-            foreach (var profile in profiles)
+            profiles = [];
+        }
+
+        if (_isWindowClosingOrClosed ||
+            generation != _vpnProfilePickerOpenGeneration ||
+            VpnProfilePickerOverlay.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        _allDiscoveredVpnProfiles = profiles;
+        ApplyVpnProfilePickerFilter();
+        VpnProfileFilterBox.Focus();
+    }
+
+    public void CloseVpnProfilePicker(bool restoreFocusToVpnName = true)
+    {
+        _vpnProfilePickerOpenGeneration++;
+        VpnProfilePickerOverlay.Visibility = Visibility.Collapsed;
+        if (restoreFocusToVpnName && VpnNameTextBox != null)
+            VpnNameTextBox.Focus();
+    }
+
+    private void ApplyVpnProfilePickerFilter()
+    {
+        var rawQuery = VpnProfileFilterBox?.Text ?? string.Empty;
+        var hasQuery = !string.IsNullOrWhiteSpace(rawQuery);
+        VpnProfileFilterPlaceholder.Visibility = hasQuery ? Visibility.Collapsed : Visibility.Visible;
+        ClearVpnProfileFilterButton.Visibility = hasQuery ? Visibility.Visible : Visibility.Collapsed;
+
+        var normalizedQuery = NormalizeVpnSearchToken(rawQuery);
+        var filtered = string.IsNullOrEmpty(normalizedQuery)
+            ? _allDiscoveredVpnProfiles.ToList()
+            : _allDiscoveredVpnProfiles.Where(p =>
+                NormalizeVpnSearchToken(p.ProfileName).Contains(normalizedQuery, StringComparison.Ordinal) ||
+                NormalizeVpnSearchToken(p.SuggestedApp).Contains(normalizedQuery, StringComparison.Ordinal) ||
+                NormalizeVpnSearchToken(p.SuggestedServer).Contains(normalizedQuery, StringComparison.Ordinal))
+            .ToList();
+
+        VpnProfilesListBox.ItemsSource = filtered;
+        VpnProfileCountText.Text = hasQuery
+            ? L.Format("{0} de {1} perfis", filtered.Count, _allDiscoveredVpnProfiles.Count)
+            : L.Format("{0} perfis", _allDiscoveredVpnProfiles.Count);
+
+        if (filtered.Count == 0)
+        {
+            VpnProfileEmptyStateText.Text = _allDiscoveredVpnProfiles.Count == 0
+                ? L.Text("Nenhum perfil local (.ovpn, FortiClient, OpenConnect ou Windows) detectado")
+                : L.Text("Nenhum perfil corresponde ao filtro.");
+            VpnProfileEmptyStateText.Visibility = Visibility.Visible;
+            VpnProfilesListBox.SelectedIndex = -1;
+            return;
+        }
+
+        VpnProfileEmptyStateText.Visibility = Visibility.Collapsed;
+
+        var currentName = _vm.EditingEntry?.VpnName?.Trim();
+        if (!string.IsNullOrEmpty(currentName))
+        {
+            var match = filtered.FirstOrDefault(p => string.Equals(p.ProfileName, currentName, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
             {
-                var captured = profile;
-                var item = new MenuItem { Header = captured.MenuHeader };
-                item.Click += (_, _) => ApplyDiscoveredVpnProfile(captured);
-                menu.Items.Add(item);
+                VpnProfilesListBox.SelectedItem = match;
+                VpnProfilesListBox.ScrollIntoView(match);
+                return;
             }
         }
 
-        menu.Items.Add(new Separator());
-        var browseOvpnItem = new MenuItem { Header = L.Text("Procurar arquivo .ovpn...") };
-        browseOvpnItem.Click += (_, _) => BrowseOvpnProfileFile();
-        menu.Items.Add(browseOvpnItem);
+        VpnProfilesListBox.SelectedIndex = -1;
+    }
 
-        menu.IsOpen = true;
+    private static string NormalizeVpnSearchToken(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return string.Empty;
+
+        var decomposed = text.Trim().Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder(decomposed.Length);
+        foreach (var ch in decomposed)
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                sb.Append(char.ToLowerInvariant(ch));
+        }
+        return sb.ToString();
+    }
+
+    private void SelectVpnProfileAndClose(DiscoveredVpnProfile profile)
+    {
+        CloseVpnProfilePicker(restoreFocusToVpnName: false);
+        ApplyDiscoveredVpnProfile(profile);
+    }
+
+    private void VpnProfileFilterBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (VpnProfilePickerOverlay.Visibility == Visibility.Visible)
+            ApplyVpnProfilePickerFilter();
+    }
+
+    private void VpnProfileFilterBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Down && VpnProfilesListBox.Items.Count > 0)
+        {
+            e.Handled = true;
+            if (VpnProfilesListBox.SelectedIndex < 0)
+                VpnProfilesListBox.SelectedIndex = 0;
+            VpnProfilesListBox.ScrollIntoView(VpnProfilesListBox.SelectedItem);
+            if (VpnProfilesListBox.ItemContainerGenerator.ContainerFromIndex(VpnProfilesListBox.SelectedIndex) is ListBoxItem item)
+                item.Focus();
+            else
+                VpnProfilesListBox.Focus();
+        }
+        else if (e.Key == Key.Enter)
+        {
+            if (VpnProfilesListBox.SelectedItem is DiscoveredVpnProfile selected)
+            {
+                e.Handled = true;
+                SelectVpnProfileAndClose(selected);
+            }
+            else if (VpnProfilesListBox.Items.Count > 0 && VpnProfilesListBox.Items[0] is DiscoveredVpnProfile first)
+            {
+                e.Handled = true;
+                SelectVpnProfileAndClose(first);
+            }
+        }
+    }
+
+    private void ClearVpnProfileFilterButton_Click(object sender, RoutedEventArgs e)
+    {
+        VpnProfileFilterBox.Text = string.Empty;
+        VpnProfileFilterBox.Focus();
+    }
+
+    private void VpnProfilesListBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && VpnProfilesListBox.SelectedItem is DiscoveredVpnProfile selected)
+        {
+            e.Handled = true;
+            SelectVpnProfileAndClose(selected);
+        }
+    }
+
+    private void VpnProfilesListBox_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        // Só aplica ao clicar diretamente em um ListBoxItem (ignora cliques na barra de rolagem)
+        var current = e.OriginalSource as DependencyObject;
+        while (current != null && current is not ListBoxItem)
+        {
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        if (current is ListBoxItem item && item.DataContext is DiscoveredVpnProfile profile)
+        {
+            e.Handled = true;
+            SelectVpnProfileAndClose(profile);
+        }
+    }
+
+    private void VpnProfilePickerBackdrop_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        => CloseVpnProfilePicker();
+
+    private void VpnProfilePickerCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        => e.Handled = true;
+
+    private void CloseVpnProfilePickerButton_Click(object sender, RoutedEventArgs e)
+        => CloseVpnProfilePicker();
+
+    private void VpnProfilePickerBrowseOvpnButton_Click(object sender, RoutedEventArgs e)
+    {
+        CloseVpnProfilePicker(restoreFocusToVpnName: false);
+        BrowseOvpnProfileFile();
     }
 
     private void ApplyDiscoveredVpnProfile(DiscoveredVpnProfile profile)

@@ -41,6 +41,10 @@ public sealed record DiscoveredVpnProfile(
     public string MenuHeader => string.IsNullOrWhiteSpace(SuggestedServer)
         ? $"{ProfileName}  —  {SuggestedApp}"
         : $"{ProfileName}  —  {SuggestedApp} ({SuggestedServer})";
+
+    public string SecondarySubtitle => string.IsNullOrWhiteSpace(SuggestedServer)
+        ? SuggestedApp
+        : $"{SuggestedApp} • {SuggestedServer}";
 }
 
 public sealed record VpnLaunchResolution(

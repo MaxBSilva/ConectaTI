@@ -581,6 +581,98 @@ public sealed class PreReleaseEnhancementsTests : IDisposable
             }
         });
 
+    [Theory]
+    [InlineData(480, 380)]
+    [InlineData(620, 500)]
+    [InlineData(1000, 700)]
+    [InlineData(1920, 1080)]
+    public void VpnProfilePicker_BoundsAreProportionalToWindow(double windowWidth, double windowHeight)
+    {
+        var (width, maxHeight) = MainWindow.CalculateVpnProfilePickerBounds(windowWidth, windowHeight);
+
+        Assert.InRange(width, 220, windowWidth - 20);
+        Assert.InRange(maxHeight, 180, windowHeight - 20);
+        Assert.True(width <= 520);
+        Assert.True(maxHeight <= 480);
+    }
+
+    [Fact]
+    public Task VpnProfilePicker_ScrollableOverlay_FiltersAndAppliesDraftWithoutAutoSaving()
+        => StaTest.RunAsync(async () =>
+        {
+            var h = CreateHarness();
+            var entry = new ConnectionEntry
+            {
+                Name = "Orion Servidor",
+                Host = "198.51.100.88",
+                Port = 3389
+            };
+            await h.Repo.SaveConnectionAsync(entry);
+            await h.Vm.InitializeAsync(seedDemoIfEmpty: false);
+
+            var profiles = Enumerable.Range(1, 45)
+                .Select(i => new DiscoveredVpnProfile(
+                    ProfileName: i == 37 ? "São Paulo Matriz VPN" : $"Cliente Ficticio {i:00}",
+                    SuggestedApp: i % 2 == 0 ? "FortiClient" : "OpenVPN Connect",
+                    SuggestedServer: $"198.51.100.{100 + i}"))
+                .ToList();
+
+            var window = new MainWindow(h.Vm);
+            try
+            {
+                window.Width = 620;
+                window.Height = 500;
+                window.Show();
+                await PumpDispatcherAsync();
+
+                await window.OpenVpnProfilePickerAsync(profiles);
+                await PumpDispatcherAsync();
+
+                var overlay = (Grid)window.FindName("VpnProfilePickerOverlay");
+                var card = (Border)window.FindName("VpnProfilePickerCard");
+                var listBox = (ListBox)window.FindName("VpnProfilesListBox");
+                var filterBox = (TextBox)window.FindName("VpnProfileFilterBox");
+
+                Assert.Equal(Visibility.Visible, overlay.Visibility);
+                Assert.True(card.Width < window.Width);
+                Assert.True(card.MaxHeight < window.Height);
+                Assert.Equal(ScrollBarVisibility.Auto, ScrollViewer.GetVerticalScrollBarVisibility(listBox));
+                Assert.Equal(45, listBox.Items.Count);
+
+                // Filtro sem diferenciar acentos/maiúsculas encontra o perfil #37
+                filterBox.Text = "sao paulo";
+                await PumpDispatcherAsync();
+                Assert.Single(listBox.Items);
+
+                // Enter no filtro seleciona o perfil correspondente no rascunho em memória sem persistir no SQLite
+                RaiseKeyDown(filterBox, Key.Enter);
+                await PumpDispatcherAsync();
+
+                Assert.Equal(Visibility.Collapsed, overlay.Visibility);
+                Assert.Equal("São Paulo Matriz VPN", h.Vm.EditingEntry.VpnName);
+                Assert.Equal("OpenVPN Connect", h.Vm.EditingEntry.VpnApp);
+                Assert.Equal("198.51.100.137", h.Vm.EditingEntry.VpnServer);
+                Assert.True(h.Vm.HasPendingChanges);
+
+                var persisted = await h.Repo.GetConnectionByIdAsync(entry.Id);
+                Assert.Equal(string.Empty, persisted!.VpnName);
+
+                // Reabre e testa fechamento via Esc sem alterar o rascunho
+                await window.OpenVpnProfilePickerAsync(profiles);
+                await PumpDispatcherAsync();
+                Assert.Equal(Visibility.Visible, overlay.Visibility);
+
+                RaiseKeyDown(filterBox, Key.Escape);
+                await PumpDispatcherAsync();
+                Assert.Equal(Visibility.Collapsed, overlay.Visibility);
+                Assert.Equal("São Paulo Matriz VPN", h.Vm.EditingEntry.VpnName);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
     private static void RaiseKeyDown(UIElement target, Key key)
     {
         var source = PresentationSource.FromVisual(target)
