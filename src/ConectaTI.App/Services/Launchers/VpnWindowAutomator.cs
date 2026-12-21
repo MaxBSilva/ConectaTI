@@ -13,7 +13,9 @@ public enum VpnAutomationVendorKind
     OpenConnectGui = 2,
     OpenVpnGuiAuthDialog = 3,
     GenericGui = 4,
-    WindowsRasphone = 5
+    WindowsRasphone = 5,
+    DrayTekSmartVpn = 6,
+    OpenVpnConnect = 7
 }
 
 public sealed record VpnUiAutomationOutcome(
@@ -31,7 +33,7 @@ public sealed record VpnUiAutomationOutcome(
 /// (Chrome_RenderWidgetHostHWND), contorna de forma legítima o isolamento UIPI quando a VPN roda como Administrador
 /// e seleciona o perfil + clica em Conectar sem sobrescrever credenciais ou certificados já salvos.
 /// </summary>
-public sealed class VpnWindowAutomator
+public sealed partial class VpnWindowAutomator
 {
     private readonly AppLogger? _logger;
 
@@ -98,6 +100,8 @@ public sealed class VpnWindowAutomator
                         ? await AutomateOpenVpnAuthDialogCoreAsync(manualCredential, allowElevationEscalation, ct)
                         : new VpnUiAutomationOutcome(false, false, false, false, false),
                     VpnAutomationVendorKind.GenericGui => await AutomateGenericLoginWindowCoreAsync(normalizedCandidates, manualCredential, allowElevationEscalation, ct),
+                    VpnAutomationVendorKind.DrayTekSmartVpn => await AutomateDrayTekSmartVpnCoreAsync(normalizedCandidates, manualCredential, allowElevationEscalation, ct),
+                    VpnAutomationVendorKind.OpenVpnConnect => await AutomateOpenVpnConnectCoreAsync(normalizedCandidates, manualCredential, allowElevationEscalation, ct),
                     _ => new VpnUiAutomationOutcome(false, false, false, false, false)
                 };
             }
@@ -1303,7 +1307,7 @@ public sealed class VpnWindowAutomator
             var title = Win32WindowNative.GetWindowTitle(hwnd);
             var cls = Win32WindowNative.GetWindowClassName(hwnd);
 
-            if (cls is "MSCTFIME UI" or "IME" or "DummyDWMListenerWindow" or "GDI+ Hook Window Class")
+            if (cls is "MSCTFIME UI" or "IME" or "DummyDWMListenerWindow" or "GDI+ Hook Window Class" or "Chrome_MessageWindow")
                 return true;
 
             var titleMatches = titleKeywords is null || titleKeywords.Count == 0 ||
@@ -1312,10 +1316,14 @@ public sealed class VpnWindowAutomator
             if (!pidMatches && !titleMatches)
                 return true;
 
+            var hasUsableSize = Win32WindowNative.GetWindowRect(hwnd, out var rect) &&
+                                (rect.Right - rect.Left) > 1 &&
+                                (rect.Bottom - rect.Top) > 1;
+
             var isVisible = Win32WindowNative.IsWindowVisible(hwnd);
             if (isVisible)
             {
-                if (title.Length > 0 || cls.Contains("Chrome_WidgetWin", StringComparison.OrdinalIgnoreCase) || cls.Contains("Qt", StringComparison.OrdinalIgnoreCase))
+                if (title.Length > 0 || (hasUsableSize && (cls.Contains("Chrome_WidgetWin", StringComparison.OrdinalIgnoreCase) || cls.Contains("Qt", StringComparison.OrdinalIgnoreCase))))
                 {
                     if (titleMatches || visibleMatch == IntPtr.Zero)
                         visibleMatch = hwnd;
@@ -1325,7 +1333,12 @@ public sealed class VpnWindowAutomator
             }
             else if (includeHiddenWindows && title.Length > 0 && titleMatches)
             {
-                hiddenMatch = hwnd;
+                // Ignora janelas ocultas 0x0 de subprocessos auxiliares do Electron (Chrome_WidgetWin_0 sem dimensão)
+                if (!hasUsableSize && cls.Equals("Chrome_WidgetWin_0", StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                if (hasUsableSize || hiddenMatch == IntPtr.Zero)
+                    hiddenMatch = hwnd;
             }
 
             return true;

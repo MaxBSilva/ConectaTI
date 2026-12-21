@@ -525,6 +525,160 @@ public sealed class VpnSmartLaunchTests : IDisposable
         Assert.Equal("SYNTHETIC_IPC_PASS_42", roundTrip.Password);
     }
 
+    [Fact]
+    public void DrayTekSmartVpn_ResolvesWithElevation_DiscoversProfilesWithoutPasswords_AndMatchesByServerWhenVpnNameIsGeneric()
+    {
+        Assert.Contains("DrayTek Smart VPN Client", VpnClientLauncherService.CommonVpnClientPresets);
+
+        var fakeProgFilesX86 = Path.Combine(_paths.RootDirectory, "ProgramFilesX86");
+        var fakeStartMenu = Path.Combine(_paths.RootDirectory, "StartMenu");
+        var fakeDrayTekCfg = Path.Combine(_paths.RootDirectory, "DrayTekCfg");
+
+        var drayTekDir = Path.Combine(fakeProgFilesX86, "DrayTek", "Smart VPN Client");
+        var drayTekExe = Path.Combine(drayTekDir, "SmartVPNClient.exe");
+        var drayTekSvc = Path.Combine(drayTekDir, "SmartVPNService.exe");
+        Directory.CreateDirectory(drayTekDir);
+        Directory.CreateDirectory(fakeStartMenu);
+        Directory.CreateDirectory(fakeDrayTekCfg);
+        File.WriteAllText(drayTekExe, "MZ-fictitious");
+        File.WriteAllText(drayTekSvc, "MZ-fictitious-service");
+
+        File.WriteAllText(
+            Path.Combine(fakeDrayTekCfg, "profiles.cfg"),
+            """
+            [General]
+            LastProfile=RioVerde
+
+            [Profile1]
+            ProfileName=RioVerde
+            ServerIP=198.51.100.150
+            Port=8443
+            UserName=operador.rv
+            Password=SHOULD_NEVER_BE_READ_SECRET_1
+            Psk=SHOULD_NEVER_BE_READ_PSK
+            """);
+
+        var service = new VpnClientLauncherService(
+            customStarter: _ => true,
+            customProgramRoots: [fakeProgFilesX86],
+            customStartMenuRoots: [fakeStartMenu],
+            customDrayTekConfigRoots: [fakeDrayTekCfg]);
+
+        var profiles = service.DiscoverInstalledVpnProfiles();
+        var rvProfile = Assert.Single(profiles, p => p.ProfileName == "RioVerde");
+        Assert.Equal("DrayTek Smart VPN Client", rvProfile.SuggestedApp);
+        Assert.Equal("198.51.100.150:8443", rvProfile.SuggestedServer);
+        Assert.Equal("operador.rv", rvProfile.ConfiguredUsername);
+        Assert.DoesNotContain("SHOULD_NEVER_BE_READ", rvProfile.ToString(), StringComparison.Ordinal);
+
+        // Mesmo com VpnName genérico ("Smart VPN") e VpnApp="DrayTek", encontra SmartVPNClient.exe, exige ShellExecute e resolve o perfil "RioVerde" pelo servidor
+        var res = service.Resolve(new ConnectionEntry
+        {
+            VpnName = "Smart VPN",
+            VpnApp = "DrayTek",
+            VpnServer = "198.51.100.150:8443"
+        });
+        Assert.True(res.Found);
+        Assert.Equal("DrayTek Smart VPN Client", res.DisplayClientName);
+        Assert.Equal(drayTekExe, res.TargetPathOrUri);
+        Assert.True(res.UseShellExecute);
+        Assert.Equal("RioVerde", res.MatchedProfileName);
+        Assert.Equal(VpnAutomationVendorKind.DrayTekSmartVpn, res.AutomationVendor);
+
+        // Também resolve se somente o atalho "Smart VPN Client.lnk" existir no Menu Iniciar
+        var lnkOnlyRoot = Path.Combine(_paths.RootDirectory, "EmptyProg");
+        var lnkMenu = Path.Combine(_paths.RootDirectory, "LnkMenu");
+        Directory.CreateDirectory(lnkOnlyRoot);
+        Directory.CreateDirectory(lnkMenu);
+        var lnkPath = Path.Combine(lnkMenu, "Smart VPN Client.lnk");
+        File.WriteAllText(lnkPath, "shortcut");
+
+        var lnkService = new VpnClientLauncherService(
+            customStarter: _ => true,
+            customProgramRoots: [lnkOnlyRoot],
+            customStartMenuRoots: [lnkMenu],
+            customDrayTekConfigRoots: []);
+
+        var lnkRes = lnkService.Resolve(new ConnectionEntry { VpnApp = "DrayTek" });
+        Assert.True(lnkRes.Found);
+        Assert.Equal(lnkPath, lnkRes.TargetPathOrUri);
+        Assert.True(lnkRes.UseShellExecute);
+    }
+
+    [Fact]
+    public void OpenVpnConnect_DiscoversDiskProfiles_GeneratesConnectShortcut_FallsBackToUia_AndPromotesBlankOrGenericOpenVpn()
+    {
+        var fakeProgFiles = Path.Combine(_paths.RootDirectory, "OvpnConnectProg");
+        var fakeDataRoot = Path.Combine(_paths.RootDirectory, "OvpnConnectData");
+        var fakeProfilesDir = Path.Combine(fakeDataRoot, "profiles");
+        var exePath = Path.Combine(fakeProgFiles, "OpenVPN Connect", "OpenVPNConnect.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(exePath)!);
+        Directory.CreateDirectory(fakeProfilesDir);
+        File.WriteAllText(exePath, "MZ-fictitious");
+
+        File.WriteAllText(
+            Path.Combine(fakeDataRoot, "config.json"),
+            """
+            {
+              "profiles": [
+                {
+                  "id": "1700000001",
+                  "name": "Cliente Ficticio Alfa",
+                  "host": "vpn.alfa.example.test",
+                  "username": "analista.alfa"
+                }
+              ]
+            }
+            """);
+
+        File.WriteAllText(
+            Path.Combine(fakeProfilesDir, "1700000002.ovpn"),
+            "# OVPN_ACCESS_SERVER_PROFILE=Beta Matriz\nclient\nremote vpn.beta.example.test 1194\n");
+
+        var service = new VpnClientLauncherService(
+            customStarter: _ => true,
+            customProgramRoots: [fakeProgFiles],
+            customStartMenuRoots: [],
+            customOpenVpnConfigRoots: [],
+            customOpenVpnConnectDataRoots: [fakeDataRoot]);
+
+        var discovered = service.DiscoverInstalledVpnProfiles();
+        Assert.Contains(discovered, p => p.ProfileName == "Cliente Ficticio Alfa" && p.SuggestedApp == "OpenVPN Connect" && p.SourceDetail == "1700000001");
+        Assert.Contains(discovered, p => p.ProfileName == "Beta Matriz" && p.SuggestedApp == "OpenVPN Connect" && p.SourceDetail == "1700000002");
+
+        // 1. Variação "ovpn connect" com correspondência pelo servidor -> --connect-shortcut=1700000001
+        var byServerRes = service.Resolve(new ConnectionEntry
+        {
+            VpnApp = "ovpn connect",
+            VpnName = "VPN Alfa",
+            VpnServer = "vpn.alfa.example.test:1194"
+        });
+        Assert.True(byServerRes.Found);
+        Assert.Equal(exePath, byServerRes.TargetPathOrUri);
+        Assert.Equal(["--connect-shortcut=1700000001"], byServerRes.Arguments);
+        Assert.Equal(VpnAutomationVendorKind.None, byServerRes.AutomationVendor);
+
+        // 2. Sem perfil correspondente -> abre GUI com --force-renderer-accessibility + UIA OpenVpnConnect
+        var fallbackRes = service.Resolve(new ConnectionEntry
+        {
+            VpnApp = "openvpn v3",
+            VpnName = "Perfil Inexistente"
+        });
+        Assert.True(fallbackRes.Found);
+        Assert.Equal(exePath, fallbackRes.TargetPathOrUri);
+        Assert.Equal(["--force-renderer-accessibility"], fallbackRes.Arguments);
+        Assert.Equal(VpnAutomationVendorKind.OpenVpnConnect, fallbackRes.AutomationVendor);
+
+        // 3. VpnApp em branco mas perfil existe no OpenVPN Connect -> promove automaticamente para OpenVPN Connect
+        var promotedRes = service.Resolve(new ConnectionEntry
+        {
+            ClientName = "Beta Matriz"
+        });
+        Assert.True(promotedRes.Found);
+        Assert.Equal(exePath, promotedRes.TargetPathOrUri);
+        Assert.Equal(["--connect-shortcut=1700000002"], promotedRes.Arguments);
+    }
+
     private sealed class ConfigurableProbe(Func<bool> isReachable) : INetworkConnectivityProbe
     {
         public Task<NetworkDiagnosticResult> TestConnectivityAsync(

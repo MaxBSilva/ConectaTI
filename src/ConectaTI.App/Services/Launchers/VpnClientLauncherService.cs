@@ -1,11 +1,8 @@
+using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Text.Json;
-using System.Xml.Linq;
 using ConectaTI.App.Models;
-using Microsoft.Win32;
 
 namespace ConectaTI.App.Services.Launchers;
 
@@ -76,15 +73,17 @@ public sealed record VpnLaunchOutcome(
 
 /// <summary>
 /// Localiza, descobre perfis locais, restaura janelas minimizadas na bandeja e aciona cada família de VPN
-/// conforme sua mecânica real no Windows (CLI nativa, pipe stdin, IPC .ovpn ou Windows UI Automation).
+/// conforme sua mecânica real no Windows (CLI nativa, pipe stdin, IPC .ovpn, UAC ou Windows UI Automation).
 /// </summary>
-public sealed class VpnClientLauncherService
+public sealed partial class VpnClientLauncherService
 {
     public const string WindowsVpnSettingsUri = "ms-settings:network-vpn";
+    private const int ErrorElevationRequired = 740;
 
     public static IReadOnlyList<string> CommonVpnClientPresets { get; } =
     [
         "FortiClient",
+        "DrayTek Smart VPN Client",
         "OpenVPN GUI",
         "OpenVPN Connect",
         "OpenConnect GUI",
@@ -112,7 +111,9 @@ public sealed class VpnClientLauncherService
         string[] WindowProcessNames,
         string[] RelativeCandidatePaths,
         string[] StartMenuPatterns,
-        VpnAutomationVendorKind AutomationKind = VpnAutomationVendorKind.None);
+        VpnAutomationVendorKind AutomationKind = VpnAutomationVendorKind.None,
+        string[]? UninstallPatterns = null,
+        bool RequiresElevationShellExecute = false);
 
     private static readonly KnownVpnVendor[] KnownVendors =
     [
@@ -127,7 +128,25 @@ public sealed class VpnClientLauncherService
                 @"Fortinet\FortiClient\FortiClient.exe"
             ],
             StartMenuPatterns: ["FortiClient"],
-            AutomationKind: VpnAutomationVendorKind.FortiClient),
+            AutomationKind: VpnAutomationVendorKind.FortiClient,
+            UninstallPatterns: ["FortiClient"]),
+
+        new(
+            DisplayName: "DrayTek Smart VPN Client",
+            Keywords: ["draytek", "smartvpnclient", "smartvpn", "vigorvpn"],
+            // Nunca incluir SmartVPNService aqui: SmartVPNService.exe é serviço de fundo
+            WindowProcessNames: ["SmartVPNClient", "SmartVPN"],
+            RelativeCandidatePaths:
+            [
+                @"DrayTek\Smart VPN Client\SmartVPNClient.exe",
+                @"DrayTek\SmartVPNClient\SmartVPNClient.exe",
+                @"DrayTek\Smart VPN Client\SmartVPN.exe",
+                @"DrayTek\SmartVPN\SmartVPNClient.exe"
+            ],
+            StartMenuPatterns: ["Smart VPN Client", "Smart VPN", "DrayTek"],
+            AutomationKind: VpnAutomationVendorKind.DrayTekSmartVpn,
+            UninstallPatterns: ["DrayTek", "Smart VPN Client"],
+            RequiresElevationShellExecute: true),
 
         new(
             DisplayName: "OpenConnect GUI",
@@ -139,11 +158,12 @@ public sealed class VpnClientLauncherService
                 @"OpenConnect\openconnect-gui.exe"
             ],
             StartMenuPatterns: ["OpenConnect"],
-            AutomationKind: VpnAutomationVendorKind.OpenConnectGui),
+            AutomationKind: VpnAutomationVendorKind.OpenConnectGui,
+            UninstallPatterns: ["OpenConnect-GUI", "OpenConnect"]),
 
         new(
             DisplayName: "OpenVPN Connect",
-            Keywords: ["openvpnconnect"],
+            Keywords: ["openvpnconnect", "ovpnconnect", "openvpnv3", "openvpn3"],
             WindowProcessNames: ["OpenVPNConnect"],
             RelativeCandidatePaths:
             [
@@ -151,7 +171,8 @@ public sealed class VpnClientLauncherService
                 @"OpenVPN Technologies\OpenVPN Connect\OpenVPNConnect.exe"
             ],
             StartMenuPatterns: ["OpenVPN Connect"],
-            AutomationKind: VpnAutomationVendorKind.GenericGui),
+            AutomationKind: VpnAutomationVendorKind.OpenVpnConnect,
+            UninstallPatterns: ["OpenVPN Connect"]),
 
         new(
             DisplayName: "OpenVPN GUI",
@@ -164,7 +185,8 @@ public sealed class VpnClientLauncherService
                 @"OpenConnect-GUI\openconnect-gui.exe"
             ],
             StartMenuPatterns: ["OpenVPN", "OpenConnect"],
-            AutomationKind: VpnAutomationVendorKind.OpenVpnGuiAuthDialog),
+            AutomationKind: VpnAutomationVendorKind.OpenVpnGuiAuthDialog,
+            UninstallPatterns: ["OpenVPN"]),
 
         new(
             DisplayName: "Radmin VPN",
@@ -178,7 +200,8 @@ public sealed class VpnClientLauncherService
                 @"Radmin VPN\RadminVPN.exe",
                 @"Famatech\Radmin VPN\RadminVPN.exe"
             ],
-            StartMenuPatterns: ["Radmin VPN"]),
+            StartMenuPatterns: ["Radmin VPN"],
+            UninstallPatterns: ["Radmin VPN"]),
 
         new(
             DisplayName: "Cisco Secure Client / AnyConnect",
@@ -190,7 +213,8 @@ public sealed class VpnClientLauncherService
                 @"Cisco\Cisco AnyConnect Secure Mobility Client\vpnui.exe"
             ],
             StartMenuPatterns: ["Cisco Secure Client", "AnyConnect"],
-            AutomationKind: VpnAutomationVendorKind.GenericGui),
+            AutomationKind: VpnAutomationVendorKind.GenericGui,
+            UninstallPatterns: ["Cisco Secure Client", "Cisco AnyConnect"]),
 
         new(
             DisplayName: "SonicWall NetExtender",
@@ -202,7 +226,8 @@ public sealed class VpnClientLauncherService
                 @"SonicWALL\SSL-VPN\NetExtender\NEGui.exe"
             ],
             StartMenuPatterns: ["NetExtender", "SonicWall"],
-            AutomationKind: VpnAutomationVendorKind.GenericGui),
+            AutomationKind: VpnAutomationVendorKind.GenericGui,
+            UninstallPatterns: ["NetExtender", "SonicWall"]),
 
         new(
             DisplayName: "Palo Alto GlobalProtect",
@@ -213,7 +238,8 @@ public sealed class VpnClientLauncherService
                 @"Palo Alto Networks\GlobalProtect\PanGPA.exe"
             ],
             StartMenuPatterns: ["GlobalProtect"],
-            AutomationKind: VpnAutomationVendorKind.GenericGui),
+            AutomationKind: VpnAutomationVendorKind.GenericGui,
+            UninstallPatterns: ["GlobalProtect"]),
 
         new(
             DisplayName: "WireGuard",
@@ -223,7 +249,8 @@ public sealed class VpnClientLauncherService
             [
                 @"WireGuard\wireguard.exe"
             ],
-            StartMenuPatterns: ["WireGuard"]),
+            StartMenuPatterns: ["WireGuard"],
+            UninstallPatterns: ["WireGuard"]),
 
         new(
             DisplayName: "Tailscale",
@@ -233,7 +260,8 @@ public sealed class VpnClientLauncherService
             [
                 @"Tailscale\tailscale-ipn.exe"
             ],
-            StartMenuPatterns: ["Tailscale"]),
+            StartMenuPatterns: ["Tailscale"],
+            UninstallPatterns: ["Tailscale"]),
 
         new(
             DisplayName: "ZeroTier",
@@ -243,7 +271,8 @@ public sealed class VpnClientLauncherService
             [
                 @"ZeroTier\One\zerotier_desktop_ui.exe"
             ],
-            StartMenuPatterns: ["ZeroTier"]),
+            StartMenuPatterns: ["ZeroTier"],
+            UninstallPatterns: ["ZeroTier"]),
 
         new(
             DisplayName: "LogMeIn Hamachi",
@@ -254,7 +283,8 @@ public sealed class VpnClientLauncherService
                 @"LogMeIn Hamachi\hamachi-2-ui.exe",
                 @"LogMeIn Hamachi\x64\hamachi-2-ui.exe"
             ],
-            StartMenuPatterns: ["Hamachi"]),
+            StartMenuPatterns: ["Hamachi"],
+            UninstallPatterns: ["Hamachi"]),
 
         new(
             DisplayName: "Sophos Connect",
@@ -266,7 +296,8 @@ public sealed class VpnClientLauncherService
                 @"Sophos\Sophos SSL VPN Client\bin\openvpn-gui.exe"
             ],
             StartMenuPatterns: ["Sophos Connect", "Sophos SSL VPN"],
-            AutomationKind: VpnAutomationVendorKind.GenericGui),
+            AutomationKind: VpnAutomationVendorKind.GenericGui,
+            UninstallPatterns: ["Sophos Connect", "Sophos SSL VPN"]),
 
         new(
             DisplayName: "WatchGuard Mobile VPN",
@@ -277,7 +308,8 @@ public sealed class VpnClientLauncherService
                 @"WatchGuard\WatchGuard Mobile VPN with SSL\wgsslvpnc.exe"
             ],
             StartMenuPatterns: ["WatchGuard"],
-            AutomationKind: VpnAutomationVendorKind.GenericGui),
+            AutomationKind: VpnAutomationVendorKind.GenericGui,
+            UninstallPatterns: ["WatchGuard"]),
 
         new(
             DisplayName: "Check Point Endpoint VPN",
@@ -289,7 +321,8 @@ public sealed class VpnClientLauncherService
                 @"CheckPoint\Endpoint Security\Endpoint Connect\TrGUI.exe"
             ],
             StartMenuPatterns: ["Endpoint Connect", "Check Point"],
-            AutomationKind: VpnAutomationVendorKind.GenericGui),
+            AutomationKind: VpnAutomationVendorKind.GenericGui,
+            UninstallPatterns: ["Check Point", "Endpoint Connect"]),
 
         new(
             DisplayName: "Ivanti / Pulse Secure",
@@ -302,7 +335,8 @@ public sealed class VpnClientLauncherService
                 @"Ivanti\Ivanti Secure Access Client\Pulse.exe"
             ],
             StartMenuPatterns: ["Pulse Secure", "Ivanti Secure"],
-            AutomationKind: VpnAutomationVendorKind.GenericGui),
+            AutomationKind: VpnAutomationVendorKind.GenericGui,
+            UninstallPatterns: ["Ivanti Secure", "Pulse Secure"]),
 
         new(
             DisplayName: "SoftEther VPN",
@@ -313,7 +347,8 @@ public sealed class VpnClientLauncherService
                 @"SoftEther VPN Client\vpncmgr_x64.exe",
                 @"SoftEther VPN Client\vpncmgr.exe"
             ],
-            StartMenuPatterns: ["SoftEther"]),
+            StartMenuPatterns: ["SoftEther"],
+            UninstallPatterns: ["SoftEther"]),
 
         new(
             DisplayName: "Pritunl",
@@ -324,7 +359,8 @@ public sealed class VpnClientLauncherService
                 @"Pritunl\pritunl.exe"
             ],
             StartMenuPatterns: ["Pritunl"],
-            AutomationKind: VpnAutomationVendorKind.GenericGui),
+            AutomationKind: VpnAutomationVendorKind.GenericGui,
+            UninstallPatterns: ["Pritunl"]),
 
         new(
             DisplayName: "Cloudflare WARP",
@@ -334,7 +370,8 @@ public sealed class VpnClientLauncherService
             [
                 @"Cloudflare\Cloudflare WARP\Cloudflare WARP.exe"
             ],
-            StartMenuPatterns: ["Cloudflare WARP"])
+            StartMenuPatterns: ["Cloudflare WARP"],
+            UninstallPatterns: ["Cloudflare WARP"])
     ];
 
     private static readonly string[] WindowsNativeKeywords =
@@ -346,7 +383,24 @@ public sealed class VpnClientLauncherService
     {
         "vpn", "openvpn", "openvpngui", "opengui", "openconnect", "openconect", "open", "gui",
         "connect", "client", "cliente", "ovpn", "acesso", "servidor", "srv", "prod", "producao",
-        "homolog", "homologacao", "forticlient", "fortcliente", "fortclient", "radmin", "matriz", "filial"
+        "homolog", "homologacao", "forticlient", "fortcliente", "fortclient", "radmin", "matriz", "filial",
+        "smartvpn", "draytek"
+    };
+
+    private static readonly HashSet<string> TraySingleInstanceProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "openconnect-gui",
+        "RvRvpnGui",
+        "SmartVPNClient",
+        "SmartVPN"
+    };
+
+    private static readonly HashSet<string> IgnoredBackgroundOrInstallerExes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "FortiTray.exe",
+        "SmartVPNService.exe",
+        "RvControlSvc.exe",
+        "msiexec.exe"
     };
 
     private readonly AppLogger? _logger;
@@ -358,6 +412,8 @@ public sealed class VpnClientLauncherService
     private readonly IReadOnlyList<string>? _customRasPhonebookFiles;
     private readonly IReadOnlyList<DiscoveredVpnProfile>? _customDiscoveredProfiles;
     private readonly Func<string, bool>? _customIsProcessRunning;
+    private readonly IReadOnlyList<string>? _customOpenVpnConnectDataRoots;
+    private readonly IReadOnlyList<string>? _customDrayTekConfigRoots;
     private readonly VpnWindowAutomator _windowAutomator;
 
     public VpnClientLauncherService(
@@ -369,7 +425,9 @@ public sealed class VpnClientLauncherService
         IReadOnlyList<string>? customRasPhonebookFiles = null,
         Func<string, bool>? customIsProcessRunning = null,
         Action<string>? customStdinObserver = null,
-        IReadOnlyList<DiscoveredVpnProfile>? customDiscoveredProfiles = null)
+        IReadOnlyList<DiscoveredVpnProfile>? customDiscoveredProfiles = null,
+        IReadOnlyList<string>? customOpenVpnConnectDataRoots = null,
+        IReadOnlyList<string>? customDrayTekConfigRoots = null)
     {
         _logger = logger;
         _customStarter = customStarter;
@@ -380,142 +438,9 @@ public sealed class VpnClientLauncherService
         _customIsProcessRunning = customIsProcessRunning;
         _customStdinObserver = customStdinObserver;
         _customDiscoveredProfiles = customDiscoveredProfiles;
+        _customOpenVpnConnectDataRoots = customOpenVpnConnectDataRoots;
+        _customDrayTekConfigRoots = customDrayTekConfigRoots;
         _windowAutomator = new VpnWindowAutomator(logger);
-    }
-
-    public static string CompactNormalize(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        var decomposed = value.Trim().Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(decomposed.Length);
-        foreach (var ch in decomposed)
-        {
-            var cat = CharUnicodeInfo.GetUnicodeCategory(ch);
-            if (cat == UnicodeCategory.NonSpacingMark)
-                continue;
-            if (char.IsLetterOrDigit(ch))
-                sb.Append(char.ToLowerInvariant(ch));
-        }
-        return sb.ToString();
-    }
-
-    public static string ExtractProfileStem(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        var raw = value.Trim();
-        if (raw.EndsWith(".ovpn", StringComparison.OrdinalIgnoreCase))
-            raw = raw[..^5];
-
-        var decomposed = raw.Normalize(NormalizationForm.FormD);
-        var tokens = new List<string>();
-        var current = new StringBuilder();
-
-        void Flush()
-        {
-            if (current.Length == 0) return;
-            var word = current.ToString();
-            current.Clear();
-            if (!ProfileNoiseTokens.Contains(word))
-                tokens.Add(word);
-        }
-
-        foreach (var ch in decomposed)
-        {
-            var cat = CharUnicodeInfo.GetUnicodeCategory(ch);
-            if (cat == UnicodeCategory.NonSpacingMark)
-                continue;
-            if (char.IsLetterOrDigit(ch))
-                current.Append(char.ToLowerInvariant(ch));
-            else
-                Flush();
-        }
-        Flush();
-
-        return tokens.Count > 0 ? string.Concat(tokens) : string.Empty;
-    }
-
-    public static string? TryExtractRemoteServerFromOvpnFile(string ovpnFilePath)
-    {
-        if (string.IsNullOrWhiteSpace(ovpnFilePath) || !File.Exists(ovpnFilePath))
-            return null;
-
-        try
-        {
-            foreach (var rawLine in File.ReadLines(ovpnFilePath))
-            {
-                var line = rawLine.Trim();
-                if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(';'))
-                    continue;
-
-                if (line.StartsWith("remote ", StringComparison.OrdinalIgnoreCase) ||
-                    line.StartsWith("remote\t", StringComparison.OrdinalIgnoreCase))
-                {
-                    var parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-                    if (parts.Length >= 3 && int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) && port > 0)
-                        return $"{parts[1]}:{port}";
-                    if (parts.Length >= 2)
-                        return parts[1];
-                }
-            }
-        }
-        catch { }
-
-        return null;
-    }
-
-    public IReadOnlyList<DiscoveredVpnProfile> DiscoverInstalledVpnProfiles()
-    {
-        var discovered = new List<DiscoveredVpnProfile>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        void AddProfile(DiscoveredVpnProfile profile)
-        {
-            if (string.IsNullOrWhiteSpace(profile.ProfileName))
-                return;
-            var key = $"{profile.SuggestedApp}|{profile.ProfileName.Trim()}";
-            if (seen.Add(key))
-                discovered.Add(profile);
-        }
-
-        if (_customDiscoveredProfiles is not null)
-        {
-            foreach (var custom in _customDiscoveredProfiles)
-                AddProfile(custom);
-        }
-
-        // 1. Perfis .ovpn (OpenVPN GUI)
-        var openVpnVendor = KnownVendors.FirstOrDefault(v => v.DisplayName == "OpenVPN GUI");
-        var openVpnExe = openVpnVendor is not null ? TryLocateVendorExecutableOrShortcut(openVpnVendor) : null;
-        foreach (var ovpnFile in EnumerateOpenVpnProfileFiles(openVpnExe))
-        {
-            var baseName = Path.GetFileNameWithoutExtension(ovpnFile);
-            var remote = TryExtractRemoteServerFromOvpnFile(ovpnFile);
-            AddProfile(new DiscoveredVpnProfile(baseName, "OpenVPN GUI", remote, ovpnFile));
-        }
-
-        // 2. Perfis de VPN nativa do Windows (rasphone.pbk)
-        foreach (var (entryName, phoneNumber) in ReadRasPhonebookEntries())
-        {
-            AddProfile(new DiscoveredVpnProfile(entryName, "VPN do Windows", phoneNumber));
-        }
-
-        // 3. Perfis do Registro e clientes instalados no Windows (FortiClient SSL+IPsec, OpenConnect, Cisco, OpenVPN Connect)
-        if (_customProgramRoots is null && _customDiscoveredProfiles is null)
-        {
-            DiscoverFortiClientRegistryProfiles(AddProfile);
-            DiscoverOpenConnectRegistryProfiles(AddProfile);
-            DiscoverCiscoXmlProfiles(AddProfile);
-            DiscoverOpenVpnConnectProfiles(AddProfile);
-        }
-
-        return discovered
-            .OrderBy(p => p.ProfileName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(p => p.SuggestedApp, StringComparer.OrdinalIgnoreCase)
-            .ToList();
     }
 
     public VpnLaunchResolution Resolve(ConnectionEntry entry, VpnLoginCredential? credential = null)
@@ -533,20 +458,28 @@ public sealed class VpnClientLauncherService
             return BuildOpenVpnExplicitFileResolution(explicitOvpnPath, credential);
         }
 
+        // Cache local da sessão de resolução para evitar varreduras duplicadas de disco/Registro/CLI
+        IReadOnlyList<DiscoveredVpnProfile>? cachedProfiles = null;
+        IReadOnlyList<DiscoveredVpnProfile> GetProfiles() => cachedProfiles ??= DiscoverInstalledVpnProfiles();
+
         // 1. Caminho explícito de executável/atalho informado em VpnApp
         if (!string.IsNullOrWhiteSpace(rawApp))
         {
             var expanded = Environment.ExpandEnvironmentVariables(rawApp.Trim('"'));
             if (File.Exists(expanded))
             {
-                var display = Path.GetFileNameWithoutExtension(expanded);
+                var resolvedTarget = expanded.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)
+                    ? TryResolveShortcutTarget(expanded) ?? expanded
+                    : expanded;
+                var display = Path.GetFileNameWithoutExtension(resolvedTarget);
                 var inferredVendor = FindVendorByText(CompactNormalize(display));
                 return BuildExecutableResolution(
-                    locatedPath: expanded,
+                    locatedPath: resolvedTarget,
                     displayName: inferredVendor?.DisplayName ?? (string.IsNullOrWhiteSpace(display) ? rawApp : display),
                     entry: entry,
                     credential: credential,
-                    vendor: inferredVendor);
+                    vendor: inferredVendor,
+                    getProfiles: GetProfiles);
             }
         }
 
@@ -556,14 +489,31 @@ public sealed class VpnClientLauncherService
 
         if (!string.IsNullOrEmpty(normApp) && WindowsNativeKeywords.Any(normApp.Contains))
         {
-            return BuildWindowsNativeResolution(entry, credential);
+            return BuildWindowsNativeResolution(entry, credential, GetProfiles());
         }
 
-        // 3. Identificação tolerante a variações ("fortcliente", "open connect", "open gui", "radmin", etc.)
+        // 3. Identificação tolerante a variações ("fortcliente", "draytek", "smart vpn", "open connect", "openvpn connect", etc.)
         var matchedVendor = FindVendorByText(normApp) ?? FindVendorByText(normCombined);
         if (matchedVendor is not null)
         {
             var located = TryLocateVendorExecutableOrShortcut(matchedVendor);
+
+            // Se o usuário digitou apenas "OpenVPN" (casou com OpenVPN GUI), não achou .ovpn mas tem perfil no OpenVPN Connect, promove para ele
+            if (matchedVendor.DisplayName == "OpenVPN GUI" &&
+                (normApp == "openvpn" || normApp == "ovpn" || string.IsNullOrEmpty(normApp)))
+            {
+                var hasOvpnGuiMatch = !string.IsNullOrWhiteSpace(located) &&
+                                      Path.GetFileName(located).Equals("openvpn-gui.exe", StringComparison.OrdinalIgnoreCase) &&
+                                      !string.IsNullOrWhiteSpace(TryMatchOpenVpnProfileFile(located, entry));
+
+                if (!hasOvpnGuiMatch)
+                {
+                    var connectRes = TryBuildOpenVpnConnectMatchResolution(entry, credential, GetProfiles);
+                    if (connectRes is not null)
+                        return connectRes;
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(located))
             {
                 return BuildExecutableResolution(
@@ -571,7 +521,8 @@ public sealed class VpnClientLauncherService
                     displayName: matchedVendor.DisplayName,
                     entry: entry,
                     credential: credential,
-                    vendor: matchedVendor);
+                    vendor: matchedVendor,
+                    getProfiles: GetProfiles);
             }
 
             return new VpnLaunchResolution(
@@ -583,18 +534,20 @@ public sealed class VpnClientLauncherService
                 IsWindowsNativeFallback: false);
         }
 
-        // 4. Busca genérica no Menu Iniciar / App Paths / PATH pelo texto digitado em VpnApp
+        // 4. Busca genérica no Registro App Paths / PATH / Uninstall / Menu Iniciar / Área de Trabalho
         if (!string.IsNullOrWhiteSpace(rawApp))
         {
             var genericMatch = TrySearchGenericApp(rawApp);
             if (!string.IsNullOrWhiteSpace(genericMatch))
             {
+                var inferredVendor = FindVendorByText(CompactNormalize(Path.GetFileNameWithoutExtension(genericMatch)));
                 return BuildExecutableResolution(
                     locatedPath: genericMatch,
-                    displayName: rawApp,
+                    displayName: inferredVendor?.DisplayName ?? rawApp,
                     entry: entry,
                     credential: credential,
-                    vendor: null);
+                    vendor: inferredVendor,
+                    getProfiles: GetProfiles);
             }
 
             return new VpnLaunchResolution(
@@ -606,7 +559,7 @@ public sealed class VpnClientLauncherService
                 IsWindowsNativeFallback: false);
         }
 
-        // 5. Se VpnApp estiver em branco: se houver perfil .ovpn correspondente ao nome/cliente, prioriza OpenVPN GUI; senão VPN do Windows
+        // 5. Se VpnApp estiver em branco: prioriza OpenVPN GUI (.ovpn correspondente), depois OpenVPN Connect (perfil correspondente), depois VPN do Windows
         var openVpnVendor = KnownVendors.First(v => v.DisplayName == "OpenVPN GUI");
         var openVpnExe = TryLocateVendorExecutableOrShortcut(openVpnVendor);
         if (!string.IsNullOrWhiteSpace(openVpnExe) &&
@@ -619,7 +572,11 @@ public sealed class VpnClientLauncherService
             }
         }
 
-        return BuildWindowsNativeResolution(entry, credential);
+        var openVpnConnectMatch = TryBuildOpenVpnConnectMatchResolution(entry, credential, GetProfiles);
+        if (openVpnConnectMatch is not null)
+            return openVpnConnectMatch;
+
+        return BuildWindowsNativeResolution(entry, credential, GetProfiles());
     }
 
     public VpnLaunchOutcome Launch(ConnectionEntry entry, VpnLoginCredential? credential = null)
@@ -636,11 +593,15 @@ public sealed class VpnClientLauncherService
         VpnLoginCredential? credential = null,
         CancellationToken cancellationToken = default)
     {
-        var resolution = Resolve(entry, credential);
+        // Em uso real (sem starter sintético de teste), mantém varredura de disco/Registro/processos fora da UI thread
+        var resolution = _customStarter is null
+            ? await Task.Run(() => Resolve(entry, credential), cancellationToken)
+            : Resolve(entry, credential);
+
         if (!resolution.Found)
             return BuildNotFoundOutcome(resolution);
 
-        // Caso especial: VPN nativa do Windows sem credencial manual no ConectaTI (usa credencial já salva no Windows via rasdial, com fallback automático para rasphone + UIA)
+        // Caso especial: VPN nativa do Windows sem credencial manual no ConectaTI (tenta rasdial direto, com fallback para rasphone + UIA)
         if (_customStarter is null &&
             resolution.IsWindowsNativeFallback &&
             Path.GetFileName(resolution.TargetPathOrUri).Equals("rasdial.exe", StringComparison.OrdinalIgnoreCase) &&
@@ -674,7 +635,7 @@ public sealed class VpnClientLauncherService
                     MatchedProfileName: rasName,
                     AutomationVendor: VpnAutomationVendorKind.WindowsRasphone);
 
-                var dialerOutcome = ExecuteResolution(rasphoneRes);
+                var dialerOutcome = await Task.Run(() => ExecuteResolution(rasphoneRes), cancellationToken);
                 if (!dialerOutcome.Started)
                     return dialerOutcome;
 
@@ -697,7 +658,10 @@ public sealed class VpnClientLauncherService
             }
         }
 
-        var outcome = ExecuteResolution(resolution);
+        var outcome = _customStarter is null
+            ? await Task.Run(() => ExecuteResolution(resolution), cancellationToken)
+            : ExecuteResolution(resolution);
+
         if (!outcome.Started || _customStarter is not null || resolution.AutomationVendor == VpnAutomationVendorKind.None)
             return outcome;
 
@@ -710,14 +674,10 @@ public sealed class VpnClientLauncherService
             cancellationToken);
 
         if (uia.ElevationDeclined && !string.IsNullOrWhiteSpace(uia.DetailMessage))
-        {
             return outcome with { StatusMessage = uia.DetailMessage!, UiAutomationHandled = false };
-        }
 
         if (uia.AlreadyConnected && !string.IsNullOrWhiteSpace(uia.DetailMessage))
-        {
             return outcome with { StatusMessage = uia.DetailMessage!, UiAutomationHandled = true };
-        }
 
         var activeProfile = uia.SelectedProfileName
                             ?? resolution.MatchedProfileName
@@ -766,17 +726,39 @@ public sealed class VpnClientLauncherService
                 resolution.DisplayClientName));
     }
 
+    private VpnLaunchResolution? TryBuildOpenVpnConnectMatchResolution(
+        ConnectionEntry entry,
+        VpnLoginCredential? credential,
+        Func<IReadOnlyList<DiscoveredVpnProfile>> getProfiles)
+    {
+        var connectVendor = KnownVendors.First(v => v.DisplayName == "OpenVPN Connect");
+        var connectExe = TryLocateVendorExecutableOrShortcut(connectVendor);
+        if (string.IsNullOrWhiteSpace(connectExe) ||
+            !Path.GetFileName(connectExe).Equals("OpenVPNConnect.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var profileId = TryResolveOpenVpnConnectProfileId(connectExe, entry, resolvedProfileName: null, getProfiles());
+        if (string.IsNullOrWhiteSpace(profileId))
+            return null;
+
+        return BuildExecutableResolution(connectExe, connectVendor.DisplayName, entry, credential, connectVendor, getProfiles);
+    }
+
     private VpnLaunchResolution BuildExecutableResolution(
         string locatedPath,
         string displayName,
         ConnectionEntry entry,
         VpnLoginCredential? credential,
-        KnownVpnVendor? vendor)
+        KnownVpnVendor? vendor,
+        Func<IReadOnlyList<DiscoveredVpnProfile>> getProfiles)
     {
         var exeFileName = Path.GetFileName(locatedPath);
         var rawVpnName = (entry.VpnName ?? string.Empty).Trim();
         var rawVpnServer = (entry.VpnServer ?? string.Empty).Trim();
-        var effectiveProfileName = TryResolveConfiguredProfileName(entry, vendor?.DisplayName ?? displayName)
+        var profiles = getProfiles();
+        var effectiveProfileName = TryResolveConfiguredProfileName(entry, vendor?.DisplayName ?? displayName, profiles)
                                    ?? (string.IsNullOrWhiteSpace(rawVpnName) ? null : rawVpnName);
 
         // 1. OpenVPN GUI: aciona perfil .ovpn direto (--command connect quando aberto na bandeja, --connect quando fechado)
@@ -784,9 +766,7 @@ public sealed class VpnClientLauncherService
         {
             var matchedOvpn = TryMatchOpenVpnProfileFile(locatedPath, entry);
             if (!string.IsNullOrWhiteSpace(matchedOvpn))
-            {
                 return BuildOpenVpnGuiProfileResolution(locatedPath, matchedOvpn, credential);
-            }
 
             var trayHint = IsProcessCurrentlyRunning("openvpn-gui")
                 ? L.Text("OpenVPN GUI ativo na bandeja do Windows (use a seta '▾' em Nome da VPN para vincular o perfil .ovpn e conectar direto).")
@@ -802,28 +782,65 @@ public sealed class VpnClientLauncherService
                 HintMessage: trayHint);
         }
 
-        // 2. OpenVPN Connect v3: suporta --list-profiles e --connect-shortcut=<profile_id>
-        if (exeFileName.Equals("OpenVPNConnect.exe", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(effectiveProfileName) &&
-            _customProgramRoots is null)
+        // 2. OpenVPN Connect v3: resolve ID via disco (config.json / profiles\*.ovpn) e CLI (--list-profiles), conectando via --connect-shortcut=<id>
+        if (exeFileName.Equals("OpenVPNConnect.exe", StringComparison.OrdinalIgnoreCase))
         {
-            var profileId = TryResolveOpenVpnConnectProfileId(locatedPath, effectiveProfileName);
-            if (!string.IsNullOrWhiteSpace(profileId))
+            var canQueryProfiles = _customProgramRoots is null || _customOpenVpnConnectDataRoots is not null;
+            if (canQueryProfiles)
             {
-                return new VpnLaunchResolution(
-                    Found: true,
-                    DisplayClientName: $"OpenVPN Connect ({effectiveProfileName})",
-                    TargetPathOrUri: locatedPath,
-                    Arguments: [$"--connect-shortcut={profileId}"],
-                    UseShellExecute: false,
-                    IsWindowsNativeFallback: false,
-                    HintMessage: L.Format("Conectando perfil '{0}' no OpenVPN Connect...", effectiveProfileName),
-                    MatchedProfileName: effectiveProfileName,
-                    AutomationVendor: credential is { HasAnyValue: true } ? VpnAutomationVendorKind.GenericGui : VpnAutomationVendorKind.None);
+                var profileId = TryResolveOpenVpnConnectProfileId(locatedPath, entry, effectiveProfileName, profiles);
+                if (!string.IsNullOrWhiteSpace(profileId))
+                {
+                    var label = effectiveProfileName ?? profileId;
+                    return new VpnLaunchResolution(
+                        Found: true,
+                        DisplayClientName: $"OpenVPN Connect ({label})",
+                        TargetPathOrUri: locatedPath,
+                        Arguments: [$"--connect-shortcut={profileId}"],
+                        UseShellExecute: false,
+                        IsWindowsNativeFallback: false,
+                        HintMessage: L.Format("Conectando perfil '{0}' no OpenVPN Connect...", label),
+                        MatchedProfileName: label,
+                        AutomationVendor: credential is { HasAnyValue: true }
+                            ? VpnAutomationVendorKind.OpenVpnConnect
+                            : VpnAutomationVendorKind.None);
+                }
             }
+
+            return new VpnLaunchResolution(
+                Found: true,
+                DisplayClientName: "OpenVPN Connect",
+                TargetPathOrUri: locatedPath,
+                Arguments: ["--force-renderer-accessibility"],
+                UseShellExecute: false,
+                IsWindowsNativeFallback: false,
+                HintMessage: !string.IsNullOrWhiteSpace(effectiveProfileName)
+                    ? L.Format("Abrindo {0} para o perfil '{1}'...", "OpenVPN Connect", effectiveProfileName)
+                    : L.Format("Abrindo {0}...", "OpenVPN Connect"),
+                MatchedProfileName: effectiveProfileName,
+                AutomationVendor: VpnAutomationVendorKind.OpenVpnConnect);
         }
 
-        // 3. FortiClient Console (7.x / 8.x): abre sempre o FortiClientConsole.exe com acessibilidade habilitada e automatiza via UIA
+        // 3. DrayTek Smart VPN Client: exige elevação UAC (UseShellExecute = true) para evitar erro Win32 740
+        if (exeFileName.Equals("SmartVPNClient.exe", StringComparison.OrdinalIgnoreCase) ||
+            exeFileName.Equals("SmartVPN.exe", StringComparison.OrdinalIgnoreCase) ||
+            vendor?.RequiresElevationShellExecute == true)
+        {
+            return new VpnLaunchResolution(
+                Found: true,
+                DisplayClientName: "DrayTek Smart VPN Client",
+                TargetPathOrUri: locatedPath,
+                Arguments: Array.Empty<string>(),
+                UseShellExecute: true,
+                IsWindowsNativeFallback: false,
+                HintMessage: !string.IsNullOrWhiteSpace(effectiveProfileName)
+                    ? L.Format("Abrindo {0} para o perfil '{1}'...", "DrayTek Smart VPN Client", effectiveProfileName)
+                    : L.Format("Abrindo {0}...", "DrayTek Smart VPN Client"),
+                MatchedProfileName: effectiveProfileName,
+                AutomationVendor: VpnAutomationVendorKind.DrayTekSmartVpn);
+        }
+
+        // 4. FortiClient Console (7.x / 8.x): abre sempre o FortiClientConsole.exe com acessibilidade habilitada e automatiza via UIA
         if (exeFileName.Equals("FortiClientConsole.exe", StringComparison.OrdinalIgnoreCase) ||
             exeFileName.Equals("FortiClient.exe", StringComparison.OrdinalIgnoreCase))
         {
@@ -850,7 +867,7 @@ public sealed class VpnClientLauncherService
                 AutomationVendor: VpnAutomationVendorKind.FortiClient);
         }
 
-        // 4. Utilitário CLI oficial FortiSSLVPNclient.exe (quando apontado explicitamente pelo analista)
+        // 5. Utilitário CLI oficial FortiSSLVPNclient.exe (quando apontado explicitamente pelo analista)
         if (exeFileName.Equals("FortiSSLVPNclient.exe", StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrWhiteSpace(effectiveProfileName))
         {
@@ -875,7 +892,7 @@ public sealed class VpnClientLauncherService
                 MatchedProfileName: effectiveProfileName);
         }
 
-        // 5. Cisco Secure Client / AnyConnect: quando há Usuário + Senha manuais e vpncli.exe disponível, autentica via pipe StandardInput (-s)
+        // 6. Cisco Secure Client / AnyConnect: quando há Usuário + Senha manuais e vpncli.exe disponível, autentica via pipe StandardInput (-s)
         if ((exeFileName.Equals("csc_ui.exe", StringComparison.OrdinalIgnoreCase) ||
              exeFileName.Equals("vpnui.exe", StringComparison.OrdinalIgnoreCase) ||
              exeFileName.Equals("vpncli.exe", StringComparison.OrdinalIgnoreCase)) &&
@@ -902,7 +919,7 @@ public sealed class VpnClientLauncherService
             }
         }
 
-        // 6. SonicWall NetExtender: quando há Servidor + Usuário + Senha manuais e NECLI.exe ao lado do NEGui.exe, conecta via CLI
+        // 7. SonicWall NetExtender: quando há Servidor + Usuário + Senha manuais e NECLI.exe ao lado do NEGui.exe, conecta via CLI
         if (exeFileName.Equals("NEGui.exe", StringComparison.OrdinalIgnoreCase) &&
             credential is not null &&
             !string.IsNullOrWhiteSpace(credential.Username) &&
@@ -958,38 +975,11 @@ public sealed class VpnClientLauncherService
             AutomationVendor: automationKind);
     }
 
-    private static string? TryFindCiscoVpnCli(string locatedCiscoPath)
-    {
-        if (Path.GetFileName(locatedCiscoPath).Equals("vpncli.exe", StringComparison.OrdinalIgnoreCase))
-            return locatedCiscoPath;
-
-        var dir = Path.GetDirectoryName(locatedCiscoPath);
-        if (string.IsNullOrWhiteSpace(dir))
-            return null;
-
-        // Em Cisco AnyConnect: mesma pasta do vpnui.exe. Em Cisco Secure Client: pasta pai de UI\csc_ui.exe
-        var directSibling = Path.Combine(dir, "vpncli.exe");
-        if (File.Exists(directSibling))
-            return directSibling;
-
-        var parentDir = Directory.GetParent(dir)?.FullName;
-        if (!string.IsNullOrWhiteSpace(parentDir))
-        {
-            var parentCli = Path.Combine(parentDir, "vpncli.exe");
-            if (File.Exists(parentCli))
-                return parentCli;
-        }
-
-        return null;
-    }
-
     private VpnLaunchResolution BuildOpenVpnExplicitFileResolution(string ovpnFilePath, VpnLoginCredential? credential)
     {
         var openVpnGuiExe = FindSpecificExecutableAmongVendors("openvpn-gui.exe");
         if (!string.IsNullOrWhiteSpace(openVpnGuiExe))
-        {
             return BuildOpenVpnGuiProfileResolution(openVpnGuiExe, ovpnFilePath, credential);
-        }
 
         var baseName = Path.GetFileNameWithoutExtension(ovpnFilePath);
         return new VpnLaunchResolution(
@@ -1051,11 +1041,8 @@ public sealed class VpnClientLauncherService
                 var procName = Path.GetFileNameWithoutExtension(resolution.TargetPathOrUri);
                 var restoredExisting = VpnWindowAutomator.TryRestoreProcessWindow([procName], [resolution.DisplayClientName, procName]);
 
-                // Para apps que escondem janela única na bandeja (OpenConnect GUI, Radmin VPN), se já restauramos a janela existente,
-                // não precisamos disparar segunda instância que apenas exibiria aviso de instância única
-                if (restoredExisting &&
-                    (procName.Equals("openconnect-gui", StringComparison.OrdinalIgnoreCase) ||
-                     procName.Equals("RvRvpnGui", StringComparison.OrdinalIgnoreCase)))
+                // Para apps que escondem janela única na bandeja (ou exigem UAC como DrayTek), não abre segunda instância redundante
+                if (restoredExisting && TraySingleInstanceProcesses.Contains(procName))
                 {
                     var restoredStatus = !string.IsNullOrWhiteSpace(resolution.HintMessage)
                         ? resolution.HintMessage!
@@ -1073,26 +1060,7 @@ public sealed class VpnClientLauncherService
             }
 
             var hasStdin = !string.IsNullOrEmpty(resolution.StandardInputPayload);
-            var psi = new ProcessStartInfo
-            {
-                FileName = resolution.TargetPathOrUri,
-                UseShellExecute = !hasStdin && resolution.UseShellExecute
-            };
-
-            if (!psi.UseShellExecute)
-            {
-                foreach (var arg in resolution.Arguments)
-                    psi.ArgumentList.Add(arg);
-                var dir = Path.GetDirectoryName(resolution.TargetPathOrUri);
-                if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
-                    psi.WorkingDirectory = dir;
-
-                if (hasStdin)
-                {
-                    psi.RedirectStandardInput = true;
-                    psi.CreateNoWindow = true;
-                }
-            }
+            var psi = BuildStartInfo(resolution, useShellExecute: !hasStdin && resolution.UseShellExecute, hasStdin);
 
             if (_customStarter is not null)
             {
@@ -1112,25 +1080,7 @@ public sealed class VpnClientLauncherService
             }
             else
             {
-                var proc = Process.Start(psi);
-                if (proc is not null && hasStdin)
-                {
-                    try
-                    {
-                        proc.StandardInput.Write(resolution.StandardInputPayload);
-                        proc.StandardInput.Flush();
-                        proc.StandardInput.Close();
-                    }
-                    catch { }
-                    finally
-                    {
-                        proc.Dispose();
-                    }
-                }
-                else
-                {
-                    proc?.Dispose();
-                }
+                StartProcessWithElevationFallback(psi, resolution, hasStdin);
             }
 
             var status = !string.IsNullOrWhiteSpace(resolution.HintMessage)
@@ -1159,9 +1109,87 @@ public sealed class VpnClientLauncherService
         }
     }
 
-    private VpnLaunchResolution BuildWindowsNativeResolution(ConnectionEntry entry, VpnLoginCredential? credential)
+    private static ProcessStartInfo BuildStartInfo(VpnLaunchResolution resolution, bool useShellExecute, bool hasStdin)
     {
-        var cleanName = TryResolveConfiguredProfileName(entry, "VPN do Windows")
+        var psi = new ProcessStartInfo
+        {
+            FileName = resolution.TargetPathOrUri,
+            UseShellExecute = useShellExecute
+        };
+
+        var dir = Path.GetDirectoryName(resolution.TargetPathOrUri);
+        if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
+            psi.WorkingDirectory = dir;
+
+        if (!useShellExecute)
+        {
+            foreach (var arg in resolution.Arguments)
+                psi.ArgumentList.Add(arg);
+
+            if (hasStdin)
+            {
+                psi.RedirectStandardInput = true;
+                psi.CreateNoWindow = true;
+            }
+        }
+        else if (resolution.Arguments.Count > 0)
+        {
+            psi.Arguments = string.Join(" ", resolution.Arguments.Select(EscapeShellArgument));
+        }
+
+        return psi;
+    }
+
+    private static void StartProcessWithElevationFallback(ProcessStartInfo psi, VpnLaunchResolution resolution, bool hasStdin)
+    {
+        Process? proc;
+        try
+        {
+            proc = Process.Start(psi);
+        }
+        catch (Win32Exception w32) when (w32.NativeErrorCode == ErrorElevationRequired && !hasStdin && !psi.UseShellExecute)
+        {
+            var elevatedPsi = BuildStartInfo(resolution, useShellExecute: true, hasStdin: false);
+            proc = Process.Start(elevatedPsi);
+        }
+
+        if (proc is not null && hasStdin)
+        {
+            try
+            {
+                proc.StandardInput.Write(resolution.StandardInputPayload);
+                proc.StandardInput.Flush();
+                proc.StandardInput.Close();
+            }
+            catch { }
+            finally
+            {
+                proc.Dispose();
+            }
+        }
+        else
+        {
+            proc?.Dispose();
+        }
+    }
+
+    private static string EscapeShellArgument(string arg)
+    {
+        if (string.IsNullOrEmpty(arg))
+            return "\"\"";
+
+        if (!arg.Any(ch => char.IsWhiteSpace(ch) || ch == '"'))
+            return arg;
+
+        return "\"" + arg.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+    }
+
+    private VpnLaunchResolution BuildWindowsNativeResolution(
+        ConnectionEntry entry,
+        VpnLoginCredential? credential,
+        IReadOnlyList<DiscoveredVpnProfile>? precomputedProfiles = null)
+    {
+        var cleanName = TryResolveConfiguredProfileName(entry, "VPN do Windows", precomputedProfiles)
                         ?? (entry.VpnName ?? string.Empty).Trim();
 
         if (!string.IsNullOrWhiteSpace(cleanName) && RasPhonebookContainsEntry(cleanName))
@@ -1251,955 +1279,5 @@ public sealed class VpnClientLauncherService
         {
             return false;
         }
-    }
-
-    public static IReadOnlyList<string> BuildProfileCandidates(ConnectionEntry entry, string? resolvedProfileName)
-    {
-        var list = new List<string>(4);
-        void AddIfNotEmpty(string? val)
-        {
-            if (string.IsNullOrWhiteSpace(val))
-                return;
-            var trimmed = val.Trim();
-            if (!list.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
-                list.Add(trimmed);
-        }
-
-        AddIfNotEmpty(resolvedProfileName);
-        AddIfNotEmpty(entry.VpnName);
-        AddIfNotEmpty(entry.ClientName);
-        AddIfNotEmpty(entry.Name);
-        return list;
-    }
-
-    /// <summary>
-    /// Localiza automaticamente o perfil configurado no cliente VPN cruzando:
-    /// 1) VpnName (exato, normalizado ou radical), 2) VpnServer (gateway), 3) ClientName / Name,
-    /// e 4) Usuário configurado (VpnUsername ou Username do acesso) para desempatar ou corresponder quando único.
-    /// </summary>
-    public string? TryResolveConfiguredProfileName(ConnectionEntry entry, string? vendorDisplayName = null)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-
-        var allProfiles = DiscoverInstalledVpnProfiles();
-        var rawVpnName = (entry.VpnName ?? string.Empty).Trim();
-        if (allProfiles.Count == 0)
-            return string.IsNullOrWhiteSpace(rawVpnName) ? null : rawVpnName;
-
-        var vendorNorm = CompactNormalize(vendorDisplayName);
-        var pool = string.IsNullOrEmpty(vendorNorm)
-            ? allProfiles.ToList()
-            : allProfiles.Where(p => VendorNamesCompatible(CompactNormalize(p.SuggestedApp), vendorNorm)).ToList();
-
-        if (pool.Count == 0)
-            return string.IsNullOrWhiteSpace(rawVpnName) ? null : rawVpnName;
-
-        var candidateUser = !string.IsNullOrWhiteSpace(entry.VpnUsername)
-            ? ExtractBareUsername(entry.VpnUsername)
-            : ExtractBareUsername(entry.Username);
-
-        string? Disambiguate(List<DiscoveredVpnProfile> matches)
-        {
-            if (matches.Count == 1)
-                return matches[0].ProfileName;
-
-            if (matches.Count > 1 && !string.IsNullOrEmpty(candidateUser))
-            {
-                var byUser = matches
-                    .Where(m => BareUsernamesEqual(m.ConfiguredUsername, candidateUser))
-                    .ToList();
-                if (byUser.Count == 1)
-                    return byUser[0].ProfileName;
-            }
-
-            return null;
-        }
-
-        // 1. VpnName explícito
-        if (!string.IsNullOrWhiteSpace(rawVpnName))
-        {
-            var exact = pool.FirstOrDefault(p => p.ProfileName.Equals(rawVpnName, StringComparison.OrdinalIgnoreCase));
-            if (exact is not null)
-                return exact.ProfileName;
-
-            var normTarget = CompactNormalize(rawVpnName);
-            if (normTarget.Length > 0)
-            {
-                var compactMatches = pool.Where(p => CompactNormalize(p.ProfileName).Equals(normTarget, StringComparison.Ordinal)).ToList();
-                var resolvedCompact = Disambiguate(compactMatches);
-                if (!string.IsNullOrWhiteSpace(resolvedCompact))
-                    return resolvedCompact;
-            }
-
-            var targetStem = ExtractProfileStem(rawVpnName);
-            if (targetStem.Length >= 3)
-            {
-                var stemMatches = pool.Where(p => ExtractProfileStem(p.ProfileName).Equals(targetStem, StringComparison.Ordinal)).ToList();
-                var resolvedStem = Disambiguate(stemMatches);
-                if (!string.IsNullOrWhiteSpace(resolvedStem))
-                    return resolvedStem;
-            }
-
-            return rawVpnName;
-        }
-
-        // 2. Servidor / Gateway da VPN (VpnServer)
-        var targetHost = ExtractHostWithoutPort(entry.VpnServer);
-        if (!string.IsNullOrEmpty(targetHost))
-        {
-            var serverMatches = pool
-                .Where(p => string.Equals(ExtractHostWithoutPort(p.SuggestedServer), targetHost, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            var resolvedByServer = Disambiguate(serverMatches);
-            if (!string.IsNullOrWhiteSpace(resolvedByServer))
-                return resolvedByServer;
-        }
-
-        // 3. Nome do Cliente ou Nome do Acesso (ex.: cliente "Elis" encontra túnel "Elis")
-        foreach (var label in new[] { entry.ClientName, entry.Name })
-        {
-            if (string.IsNullOrWhiteSpace(label))
-                continue;
-
-            var exactByLabel = pool.Where(p => p.ProfileName.Equals(label.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-            var resolvedExact = Disambiguate(exactByLabel);
-            if (!string.IsNullOrWhiteSpace(resolvedExact))
-                return resolvedExact;
-
-            var stem = ExtractProfileStem(label);
-            if (stem.Length >= 3)
-            {
-                var stemMatches = pool.Where(p => ExtractProfileStem(p.ProfileName).Equals(stem, StringComparison.Ordinal)).ToList();
-                var resolvedStem = Disambiguate(stemMatches);
-                if (!string.IsNullOrWhiteSpace(resolvedStem))
-                    return resolvedStem;
-            }
-        }
-
-        // 4. Usuário configurado na VPN / acesso (somente quando aponta para um único perfil inequívoco naquele cliente VPN)
-        if (!string.IsNullOrEmpty(candidateUser))
-        {
-            var userMatches = pool
-                .Where(p => BareUsernamesEqual(p.ConfiguredUsername, candidateUser))
-                .ToList();
-            if (userMatches.Count == 1)
-                return userMatches[0].ProfileName;
-        }
-
-        return null;
-    }
-
-    private static bool VendorNamesCompatible(string profileVendorNorm, string targetVendorNorm)
-    {
-        if (profileVendorNorm.Equals(targetVendorNorm, StringComparison.Ordinal))
-            return true;
-
-        if (profileVendorNorm.Contains("cisco", StringComparison.Ordinal) && targetVendorNorm.Contains("cisco", StringComparison.Ordinal))
-            return true;
-
-        if (profileVendorNorm.Contains("forti", StringComparison.Ordinal) && targetVendorNorm.Contains("forti", StringComparison.Ordinal))
-            return true;
-
-        if (profileVendorNorm.Contains("openconnect", StringComparison.Ordinal) && targetVendorNorm.Contains("openconnect", StringComparison.Ordinal))
-            return true;
-
-        return false;
-    }
-
-    private static string ExtractBareUsername(string? rawUser)
-    {
-        if (string.IsNullOrWhiteSpace(rawUser))
-            return string.Empty;
-
-        var trimmed = rawUser.Trim();
-        var slashIdx = trimmed.LastIndexOf('\\');
-        if (slashIdx >= 0 && slashIdx + 1 < trimmed.Length)
-            trimmed = trimmed[(slashIdx + 1)..];
-
-        var atIdx = trimmed.IndexOf('@');
-        if (atIdx > 0)
-            trimmed = trimmed[..atIdx];
-
-        return trimmed.Trim();
-    }
-
-    private static bool BareUsernamesEqual(string? u1, string? u2)
-    {
-        var b1 = ExtractBareUsername(u1);
-        var b2 = ExtractBareUsername(u2);
-        return b1.Length > 0 && b1.Equals(b2, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string ExtractHostWithoutPort(string? endpoint)
-    {
-        if (string.IsNullOrWhiteSpace(endpoint))
-            return string.Empty;
-
-        var s = endpoint.Trim();
-        if (s.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            s = s["https://".Length..];
-        else if (s.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            s = s["http://".Length..];
-
-        var slashIdx = s.IndexOf('/');
-        if (slashIdx >= 0)
-            s = s[..slashIdx];
-
-        var colonIdx = s.IndexOf(':');
-        if (colonIdx > 0)
-            s = s[..colonIdx];
-
-        return s.Trim();
-    }
-
-    private string? FindSystemOrRootExecutable(string exeName)
-    {
-        foreach (var root in GetProgramRoots())
-        {
-            var customSys = Path.Combine(root, exeName);
-            if (File.Exists(customSys))
-                return customSys;
-        }
-
-        if (_customProgramRoots is null)
-        {
-            var sysDir = Environment.SystemDirectory;
-            if (!string.IsNullOrWhiteSpace(sysDir))
-            {
-                var candidate = Path.Combine(sysDir, exeName);
-                if (File.Exists(candidate))
-                    return candidate;
-            }
-        }
-
-        return null;
-    }
-
-    private static string? TryResolveExplicitOvpnFilePath(string rawValue)
-    {
-        if (string.IsNullOrWhiteSpace(rawValue))
-            return null;
-
-        var trimmed = rawValue.Trim().Trim('"');
-        if (!trimmed.EndsWith(".ovpn", StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        var expanded = Environment.ExpandEnvironmentVariables(trimmed);
-        return File.Exists(expanded) ? expanded : null;
-    }
-
-    private string? FindSpecificExecutableAmongVendors(string targetExeName)
-    {
-        foreach (var root in GetProgramRoots())
-        {
-            foreach (var vendor in KnownVendors)
-            {
-                foreach (var rel in vendor.RelativeCandidatePaths)
-                {
-                    if (!Path.GetFileName(rel.Replace('\\', Path.DirectorySeparatorChar))
-                            .Equals(targetExeName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-
-                    var candidate = Path.Combine(root, rel.Replace('\\', Path.DirectorySeparatorChar));
-                    if (File.Exists(candidate))
-                        return candidate;
-                }
-            }
-        }
-
-        if (_customProgramRoots is null)
-        {
-            var running = TryGetRunningProcessPath(Path.GetFileNameWithoutExtension(targetExeName));
-            if (!string.IsNullOrWhiteSpace(running) && File.Exists(running))
-                return running;
-
-            return TryFindInAppPathsOrSystemPath(targetExeName);
-        }
-
-        return null;
-    }
-
-    private string? TryMatchOpenVpnProfileFile(string openVpnGuiExePath, ConnectionEntry entry)
-    {
-        var files = EnumerateOpenVpnProfileFiles(openVpnGuiExePath);
-        if (files.Count == 0)
-            return null;
-
-        var rawVpnName = (entry.VpnName ?? string.Empty).Trim();
-        if (!string.IsNullOrWhiteSpace(rawVpnName))
-        {
-            var withoutExt = rawVpnName.EndsWith(".ovpn", StringComparison.OrdinalIgnoreCase)
-                ? rawVpnName[..^5].Trim()
-                : rawVpnName;
-
-            var exact = files.FirstOrDefault(f =>
-                Path.GetFileNameWithoutExtension(f).Equals(withoutExt, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(exact))
-                return exact;
-
-            var normTarget = CompactNormalize(withoutExt);
-            if (!string.IsNullOrEmpty(normTarget))
-            {
-                var compactExact = files.FirstOrDefault(f =>
-                    CompactNormalize(Path.GetFileNameWithoutExtension(f)).Equals(normTarget, StringComparison.Ordinal));
-                if (!string.IsNullOrWhiteSpace(compactExact))
-                    return compactExact;
-            }
-
-            var stemMatch = TryMatchUniqueByStem(files, rawVpnName);
-            if (!string.IsNullOrWhiteSpace(stemMatch))
-                return stemMatch;
-        }
-
-        foreach (var fallbackCandidate in new[] { entry.ClientName, entry.Name })
-        {
-            if (string.IsNullOrWhiteSpace(fallbackCandidate))
-                continue;
-            var match = TryMatchUniqueByStem(files, fallbackCandidate, exactStemOnly: true);
-            if (!string.IsNullOrWhiteSpace(match))
-                return match;
-        }
-
-        return null;
-    }
-
-    private static string? TryMatchUniqueByStem(IReadOnlyList<string> ovpnFiles, string candidateLabel, bool exactStemOnly = false)
-    {
-        var targetStem = ExtractProfileStem(candidateLabel);
-        if (targetStem.Length < 3)
-            return null;
-
-        var exactStemMatches = ovpnFiles
-            .Where(f => ExtractProfileStem(Path.GetFileNameWithoutExtension(f)).Equals(targetStem, StringComparison.Ordinal))
-            .ToList();
-
-        if (exactStemMatches.Select(f => Path.GetFileNameWithoutExtension(f)).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
-            return exactStemMatches[0];
-
-        if (exactStemOnly || targetStem.Length < 4)
-            return null;
-
-        var partialMatches = ovpnFiles
-            .Where(f =>
-            {
-                var fileStem = ExtractProfileStem(Path.GetFileNameWithoutExtension(f));
-                return fileStem.Length >= 4 &&
-                       (targetStem.Contains(fileStem, StringComparison.Ordinal) ||
-                        fileStem.Contains(targetStem, StringComparison.Ordinal));
-            })
-            .ToList();
-
-        if (partialMatches.Select(f => Path.GetFileNameWithoutExtension(f)).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
-            return partialMatches[0];
-
-        return null;
-    }
-
-    private IReadOnlyList<string> EnumerateOpenVpnProfileFiles(string? openVpnExePath)
-    {
-        var files = new List<string>();
-        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var configDir in GetOpenVpnConfigDirectories(openVpnExePath))
-        {
-            foreach (var ovpn in EnumerateFilesBounded(configDir, "*.ovpn", maxDepth: 2))
-            {
-                if (seenPaths.Add(ovpn))
-                    files.Add(ovpn);
-            }
-        }
-
-        return files;
-    }
-
-    private IReadOnlyList<string> GetOpenVpnConfigDirectories(string? openVpnExePath)
-    {
-        var dirs = new List<string>();
-        void AddDir(string? path)
-        {
-            if (string.IsNullOrWhiteSpace(path))
-                return;
-            foreach (var segment in path.Split(';', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var expanded = Environment.ExpandEnvironmentVariables(segment.Trim().Trim('"'));
-                if (Directory.Exists(expanded) && !dirs.Contains(expanded, StringComparer.OrdinalIgnoreCase))
-                    dirs.Add(expanded);
-            }
-        }
-
-        if (_customOpenVpnConfigRoots is not null)
-        {
-            foreach (var root in _customOpenVpnConfigRoots)
-                AddDir(root);
-            return dirs;
-        }
-
-        if (!string.IsNullOrWhiteSpace(openVpnExePath))
-        {
-            try
-            {
-                var binDir = Path.GetDirectoryName(openVpnExePath);
-                var openVpnRoot = !string.IsNullOrWhiteSpace(binDir) ? Directory.GetParent(binDir)?.FullName : null;
-                if (!string.IsNullOrWhiteSpace(openVpnRoot))
-                    AddDir(Path.Combine(openVpnRoot, "config"));
-            }
-            catch { }
-        }
-
-        foreach (var progRoot in GetProgramRoots())
-        {
-            AddDir(Path.Combine(progRoot, "OpenVPN", "config"));
-        }
-
-        if (_customProgramRoots is null)
-        {
-            try
-            {
-                using var hkcu = Registry.CurrentUser.OpenSubKey(@"Software\OpenVPN-GUI", writable: false);
-                AddDir(hkcu?.GetValue("config_dir") as string);
-            }
-            catch { }
-
-            try
-            {
-                using var hklm = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\OpenVPN", writable: false);
-                AddDir(hklm?.GetValue("config_dir") as string);
-            }
-            catch { }
-
-            var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            if (!string.IsNullOrWhiteSpace(userProfile))
-                AddDir(Path.Combine(userProfile, "OpenVPN", "config"));
-
-            AddDir(@"C:\Program Files\OpenVPN\config");
-            AddDir(@"C:\Program Files (x86)\OpenVPN\config");
-        }
-
-        return dirs;
-    }
-
-    private bool RasPhonebookContainsEntry(string entryName)
-    {
-        var target = entryName.Trim();
-        return ReadRasPhonebookEntries().Any(e => e.EntryName.Equals(target, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private IReadOnlyList<(string EntryName, string? PhoneNumber)> ReadRasPhonebookEntries()
-    {
-        var results = new List<(string, string?)>();
-        IEnumerable<string> pbkFiles;
-
-        if (_customRasPhonebookFiles is not null)
-        {
-            pbkFiles = _customRasPhonebookFiles;
-        }
-        else if (_customProgramRoots is not null)
-        {
-            pbkFiles = Array.Empty<string>();
-        }
-        else
-        {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var commonAppData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-            pbkFiles = new[]
-            {
-                !string.IsNullOrWhiteSpace(appData) ? Path.Combine(appData, @"Microsoft\Network\Connections\Pbk\rasphone.pbk") : string.Empty,
-                !string.IsNullOrWhiteSpace(commonAppData) ? Path.Combine(commonAppData, @"Microsoft\Network\Connections\Pbk\rasphone.pbk") : string.Empty
-            };
-        }
-
-        foreach (var pbk in pbkFiles)
-        {
-            if (string.IsNullOrWhiteSpace(pbk) || !File.Exists(pbk))
-                continue;
-
-            try
-            {
-                string? currentSection = null;
-                string? currentServer = null;
-
-                void FlushSection()
-                {
-                    if (!string.IsNullOrWhiteSpace(currentSection))
-                        results.Add((currentSection, currentServer));
-                    currentSection = null;
-                    currentServer = null;
-                }
-
-                foreach (var raw in File.ReadLines(pbk))
-                {
-                    var line = raw.Trim();
-                    if (line.Length > 2 && line.StartsWith('[') && line.EndsWith(']'))
-                    {
-                        FlushSection();
-                        currentSection = line[1..^1].Trim();
-                    }
-                    else if (currentSection is not null &&
-                             line.StartsWith("PhoneNumber=", StringComparison.OrdinalIgnoreCase) &&
-                             string.IsNullOrWhiteSpace(currentServer))
-                    {
-                        var val = line["PhoneNumber=".Length..].Trim();
-                        if (!string.IsNullOrWhiteSpace(val))
-                            currentServer = val;
-                    }
-                }
-                FlushSection();
-            }
-            catch { }
-        }
-
-        return results;
-    }
-
-    private static void DiscoverFortiClientRegistryProfiles(Action<DiscoveredVpnProfile> addProfile)
-    {
-        // Cobre tanto SSL-VPN quanto IPsec, em HKCU ("VPNs Pessoais" do FortiClient 7.x) e HKLM (túneis globais)
-        var subKeys = new[]
-        {
-            @"Software\Fortinet\FortiClient\Sslvpn\Tunnels",
-            @"Software\Fortinet\FortiClient\IPSec\Tunnels",
-            @"SOFTWARE\WOW6432Node\Fortinet\FortiClient\Sslvpn\Tunnels",
-            @"SOFTWARE\WOW6432Node\Fortinet\FortiClient\IPSec\Tunnels"
-        };
-
-        foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
-        {
-            foreach (var sub in subKeys)
-            {
-                try
-                {
-                    using var tunnelsKey = hive.OpenSubKey(sub, writable: false);
-                    if (tunnelsKey is null) continue;
-                    foreach (var name in tunnelsKey.GetSubKeyNames())
-                    {
-                        using var tunnel = tunnelsKey.OpenSubKey(name, writable: false);
-                        var server = (tunnel?.GetValue("Server") as string)?.Trim();
-                        // Lê apenas o nome de usuário não secreto salvo no perfil (nunca lê DATA1/DATA2 criptografados)
-                        var savedUser = SanitizeRegistryUsername(tunnel?.GetValue("DATA3") as string)
-                                        ?? SanitizeRegistryUsername(tunnel?.GetValue("username") as string);
-                        addProfile(new DiscoveredVpnProfile(name, "FortiClient", server, ConfiguredUsername: savedUser));
-                    }
-                }
-                catch { }
-            }
-        }
-    }
-
-    private static void DiscoverOpenConnectRegistryProfiles(Action<DiscoveredVpnProfile> addProfile)
-    {
-        var subKeys = new[]
-        {
-            @"Software\OpenConnect-GUI Team\OpenConnect-GUI\vpn",
-            @"Software\OpenConnect-GUI Team\OpenConnect-GUI\servers",
-            @"Software\OpenConnect-GUI\vpn",
-            @"Software\OpenConnect-GUI\servers"
-        };
-
-        foreach (var sub in subKeys)
-        {
-            try
-            {
-                using var vpnKey = Registry.CurrentUser.OpenSubKey(sub, writable: false);
-                if (vpnKey is null) continue;
-                foreach (var name in vpnKey.GetSubKeyNames())
-                {
-                    using var profileKey = vpnKey.OpenSubKey(name, writable: false);
-                    var server = (profileKey?.GetValue("server") as string)?.Trim();
-                    var savedUser = SanitizeRegistryUsername(profileKey?.GetValue("username") as string);
-                    addProfile(new DiscoveredVpnProfile(Uri.UnescapeDataString(name), "OpenConnect GUI", server, ConfiguredUsername: savedUser));
-                }
-            }
-            catch { }
-        }
-    }
-
-    private static string? SanitizeRegistryUsername(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-            return null;
-
-        var trimmed = raw.Trim('\0', ' ', '\t', '\r', '\n');
-        if (trimmed.Length == 0 || trimmed.Length > 128)
-            return null;
-
-        if (trimmed.Any(char.IsControl))
-            return null;
-
-        return trimmed;
-    }
-
-    private static void DiscoverCiscoXmlProfiles(Action<DiscoveredVpnProfile> addProfile)
-    {
-        var commonAppData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        if (string.IsNullOrWhiteSpace(commonAppData))
-            return;
-
-        var dirs = new[]
-        {
-            Path.Combine(commonAppData, @"Cisco\Cisco Secure Client\VPN\Profile"),
-            Path.Combine(commonAppData, @"Cisco\Cisco AnyConnect Secure Mobility Client\Profile")
-        };
-
-        foreach (var dir in dirs)
-        {
-            if (!Directory.Exists(dir)) continue;
-            foreach (var xmlFile in EnumerateFilesBounded(dir, "*.xml", maxDepth: 1))
-            {
-                try
-                {
-                    var doc = XDocument.Load(xmlFile);
-                    foreach (var hostEntry in doc.Descendants().Where(e => e.Name.LocalName == "HostEntry"))
-                    {
-                        var hostName = hostEntry.Elements().FirstOrDefault(e => e.Name.LocalName == "HostName")?.Value?.Trim();
-                        var hostAddr = hostEntry.Elements().FirstOrDefault(e => e.Name.LocalName == "HostAddress")?.Value?.Trim();
-                        var profileName = !string.IsNullOrWhiteSpace(hostName) ? hostName : hostAddr;
-                        if (!string.IsNullOrWhiteSpace(profileName))
-                            addProfile(new DiscoveredVpnProfile(profileName, "Cisco Secure Client (AnyConnect)", hostAddr, xmlFile));
-                    }
-                }
-                catch { }
-            }
-        }
-    }
-
-    private void DiscoverOpenVpnConnectProfiles(Action<DiscoveredVpnProfile> addProfile)
-    {
-        var vendor = KnownVendors.FirstOrDefault(v => v.DisplayName == "OpenVPN Connect");
-        var exe = vendor is not null ? TryLocateVendorExecutableOrShortcut(vendor) : null;
-        if (string.IsNullOrWhiteSpace(exe) || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-            return;
-
-        foreach (var (id, name, host) in QueryOpenVpnConnectProfiles(exe))
-        {
-            var label = !string.IsNullOrWhiteSpace(name) ? name : id;
-            addProfile(new DiscoveredVpnProfile(label, "OpenVPN Connect", host, id));
-        }
-    }
-
-    private static string? TryResolveOpenVpnConnectProfileId(string openVpnConnectExe, string targetName)
-    {
-        var profiles = QueryOpenVpnConnectProfiles(openVpnConnectExe);
-        if (profiles.Count == 0)
-            return null;
-
-        var normTarget = CompactNormalize(targetName);
-        foreach (var (id, name, host) in profiles)
-        {
-            if (id.Equals(targetName, StringComparison.OrdinalIgnoreCase) ||
-                name.Equals(targetName, StringComparison.OrdinalIgnoreCase) ||
-                CompactNormalize(name).Equals(normTarget, StringComparison.Ordinal) ||
-                (!string.IsNullOrWhiteSpace(host) && host.Equals(targetName, StringComparison.OrdinalIgnoreCase)))
-            {
-                return id;
-            }
-        }
-
-        return null;
-    }
-
-    private static IReadOnlyList<(string Id, string Name, string? Host)> QueryOpenVpnConnectProfiles(string openVpnConnectExe)
-    {
-        var list = new List<(string, string, string?)>();
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = openVpnConnectExe,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                CreateNoWindow = true
-            };
-            psi.ArgumentList.Add("--list-profiles");
-
-            using var proc = Process.Start(psi);
-            if (proc is null)
-                return list;
-
-            var output = proc.StandardOutput.ReadToEnd();
-            proc.WaitForExit(1500);
-            if (string.IsNullOrWhiteSpace(output))
-                return list;
-
-            using var doc = JsonDocument.Parse(output);
-            if (doc.RootElement.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in doc.RootElement.EnumerateArray())
-                {
-                    var id = item.TryGetProperty("id", out var idProp) ? idProp.GetString() : null;
-                    var name = item.TryGetProperty("name", out var nameProp) ? nameProp.GetString() : null;
-                    var host = item.TryGetProperty("host", out var hostProp) ? hostProp.GetString() : null;
-                    if (!string.IsNullOrWhiteSpace(id))
-                        list.Add((id!, name ?? id!, host));
-                }
-            }
-        }
-        catch { }
-
-        return list;
-    }
-
-    private static KnownVpnVendor? FindVendorByText(string compactNormalizedText)
-    {
-        if (string.IsNullOrEmpty(compactNormalizedText))
-            return null;
-
-        foreach (var vendor in KnownVendors)
-        {
-            foreach (var kw in vendor.Keywords)
-            {
-                if (compactNormalizedText.Contains(kw, StringComparison.Ordinal))
-                    return vendor;
-            }
-        }
-
-        return null;
-    }
-
-    private string? TryLocateVendorExecutableOrShortcut(KnownVpnVendor vendor)
-    {
-        // 1. Verifica primeiro os caminhos padrão de instalação (garante pegar sempre o Console/GUI real e nunca um daemon de bandeja)
-        foreach (var root in GetProgramRoots())
-        {
-            foreach (var rel in vendor.RelativeCandidatePaths)
-            {
-                var normalizedRel = rel.Replace('\\', Path.DirectorySeparatorChar);
-                var candidate = Path.Combine(root, normalizedRel);
-                if (File.Exists(candidate))
-                    return candidate;
-            }
-        }
-
-        // 2. Se estiver em pasta customizada fora de Program Files, consulta somente os processos gráficos reais (WindowProcessNames)
-        if (_customProgramRoots is null)
-        {
-            foreach (var procName in vendor.WindowProcessNames)
-            {
-                var runningPath = TryGetRunningProcessPath(procName);
-                if (!string.IsNullOrWhiteSpace(runningPath) && File.Exists(runningPath))
-                    return runningPath;
-            }
-
-            foreach (var rel in vendor.RelativeCandidatePaths)
-            {
-                var exeName = Path.GetFileName(rel.Replace('\\', Path.DirectorySeparatorChar));
-                var fromRegOrPath = TryFindInAppPathsOrSystemPath(exeName);
-                if (!string.IsNullOrWhiteSpace(fromRegOrPath))
-                    return fromRegOrPath;
-            }
-        }
-
-        // 3. Atalhos (.lnk) no Menu Iniciar
-        foreach (var pattern in vendor.StartMenuPatterns)
-        {
-            var shortcut = FindStartMenuShortcut(pattern);
-            if (!string.IsNullOrWhiteSpace(shortcut))
-                return shortcut;
-        }
-
-        return null;
-    }
-
-    private string? TrySearchGenericApp(string rawApp)
-    {
-        var token = rawApp.Trim().Trim('"');
-        var exeCandidate = token.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? token : token + ".exe";
-
-        if (_customProgramRoots is null)
-        {
-            var fromRegOrPath = TryFindInAppPathsOrSystemPath(exeCandidate);
-            if (!string.IsNullOrWhiteSpace(fromRegOrPath))
-                return fromRegOrPath;
-        }
-
-        return FindStartMenuShortcut(token);
-    }
-
-    private IReadOnlyList<string> GetProgramRoots()
-    {
-        if (_customProgramRoots is not null)
-            return _customProgramRoots;
-
-        var roots = new List<string>(7);
-        void AddIfNotEmpty(string? path)
-        {
-            if (!string.IsNullOrWhiteSpace(path) && Directory.Exists(path) && !roots.Contains(path, StringComparer.OrdinalIgnoreCase))
-                roots.Add(path);
-        }
-
-        AddIfNotEmpty(Environment.GetEnvironmentVariable("ProgramW6432"));
-        AddIfNotEmpty(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
-        AddIfNotEmpty(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
-        AddIfNotEmpty(@"C:\Program Files");
-        AddIfNotEmpty(@"C:\Program Files (x86)");
-
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (!string.IsNullOrWhiteSpace(localAppData))
-        {
-            AddIfNotEmpty(Path.Combine(localAppData, "Programs"));
-            AddIfNotEmpty(localAppData);
-        }
-
-        return roots;
-    }
-
-    private IReadOnlyList<string> GetStartMenuRoots()
-    {
-        if (_customStartMenuRoots is not null)
-            return _customStartMenuRoots;
-
-        var roots = new List<string>(2);
-        void AddIfExists(string? path)
-        {
-            if (!string.IsNullOrWhiteSpace(path) && Directory.Exists(path))
-                roots.Add(path);
-        }
-
-        AddIfExists(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms));
-        AddIfExists(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
-        return roots;
-    }
-
-    private string? FindStartMenuShortcut(string keyword)
-    {
-        var normKeyword = CompactNormalize(keyword);
-        if (normKeyword.Length < 3)
-            return null;
-
-        foreach (var root in GetStartMenuRoots())
-        {
-            try
-            {
-                foreach (var lnk in EnumerateFilesBounded(root, "*.lnk", maxDepth: 3))
-                {
-                    var nameNorm = CompactNormalize(Path.GetFileNameWithoutExtension(lnk));
-                    if (nameNorm.Contains("uninstall", StringComparison.Ordinal) ||
-                        nameNorm.Contains("desinstalar", StringComparison.Ordinal) ||
-                        nameNorm.Contains("readme", StringComparison.Ordinal) ||
-                        nameNorm.Contains("help", StringComparison.Ordinal) ||
-                        nameNorm.Contains("manual", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    if (nameNorm.Contains(normKeyword, StringComparison.Ordinal))
-                        return lnk;
-                }
-            }
-            catch { }
-        }
-
-        return null;
-    }
-
-    private static IEnumerable<string> EnumerateFilesBounded(string directory, string pattern, int maxDepth)
-    {
-        if (maxDepth < 0 || !Directory.Exists(directory))
-            yield break;
-
-        string[] files = [];
-        try { files = Directory.GetFiles(directory, pattern); } catch { }
-        foreach (var f in files)
-            yield return f;
-
-        if (maxDepth == 0)
-            yield break;
-
-        string[] subdirs = [];
-        try { subdirs = Directory.GetDirectories(directory); } catch { }
-        foreach (var sub in subdirs)
-        {
-            foreach (var nested in EnumerateFilesBounded(sub, pattern, maxDepth - 1))
-                yield return nested;
-        }
-    }
-
-    private static string? TryFindInAppPathsOrSystemPath(string exeName)
-    {
-        if (string.IsNullOrWhiteSpace(exeName) || exeName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            return null;
-
-        foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
-        {
-            try
-            {
-                using var key = hive.OpenSubKey($@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exeName}", writable: false);
-                var val = (key?.GetValue(null) as string)?.Trim().Trim('"');
-                if (!string.IsNullOrWhiteSpace(val))
-                {
-                    var expanded = Environment.ExpandEnvironmentVariables(val);
-                    if (File.Exists(expanded))
-                        return expanded;
-                }
-            }
-            catch { }
-        }
-
-        var pathEnv = Environment.GetEnvironmentVariable("PATH");
-        if (!string.IsNullOrWhiteSpace(pathEnv))
-        {
-            foreach (var dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-            {
-                try
-                {
-                    var candidate = Path.Combine(dir.Trim(), exeName);
-                    if (File.Exists(candidate))
-                        return candidate;
-                }
-                catch { }
-            }
-        }
-
-        return null;
-    }
-
-    private bool IsProcessCurrentlyRunning(string processName)
-    {
-        if (_customIsProcessRunning is not null)
-            return _customIsProcessRunning(processName);
-
-        if (_customStarter is not null)
-            return false;
-
-        try
-        {
-            var running = Process.GetProcessesByName(processName);
-            var anyAlive = false;
-            foreach (var p in running)
-            {
-                try { if (!p.HasExited) anyAlive = true; } catch { }
-                finally { p.Dispose(); }
-            }
-            return anyAlive;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private static string? TryGetRunningProcessPath(string processName)
-    {
-        try
-        {
-            foreach (var proc in Process.GetProcessesByName(processName))
-            {
-                try
-                {
-                    if (!proc.HasExited)
-                    {
-                        var fileName = proc.MainModule?.FileName;
-                        if (!string.IsNullOrWhiteSpace(fileName))
-                            return fileName;
-                    }
-                }
-                catch { }
-                finally { proc.Dispose(); }
-            }
-        }
-        catch { }
-
-        return null;
     }
 }

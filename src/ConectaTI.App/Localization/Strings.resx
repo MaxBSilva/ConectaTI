@@ -3073,4 +3073,19 @@ Dica: no bloco 'VPN do cliente', use o botão '...' ao lado de Aplicativo para i
   <data name="Text862BC7533CCD" xml:space="preserve">
     <value>Limpar filtro</value>
   </data>
+  <data name="Text54B692564E6F" xml:space="preserve">
+    <value>Abrindo cliente VPN...</value>
+  </data>
+  <data name="Text7B25D30483DF" xml:space="preserve">
+    <value>Abrindo {0} para o perfil '{1}'...</value>
+  </data>
+  <data name="Text7A5AC26113A7" xml:space="preserve">
+    <value>Abrindo {0}...</value>
+  </data>
+  <data name="Text0C9BCE2C72ED" xml:space="preserve">
+    <value>O DrayTek Smart VPN Client já possui uma VPN conectada.</value>
+  </data>
+  <data name="Text9021BD7ECB48" xml:space="preserve">
+    <value>O OpenVPN Connect já possui esta VPN conectada.</value>
+  </data>
 </root>

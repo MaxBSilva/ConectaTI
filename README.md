@@ -156,6 +156,13 @@ dotnet publish src/ConectaTI.App/ConectaTI.App.csproj `
 ```
 
 Os logs do incidente confirmaram CredWriteW/Win32 8 na gravação adicional, agora retirada das importações e salvamentos. A razão interna do erro nativo não foi estabelecida e o XML original ainda precisa de confirmação no ambiente do incidente. Escalas reais do Windows e múltiplos monitores devem ser conferidos no equipamento de uso.
+
+## Suporte ampliado a VPNs (DrayTek Smart VPN Client, OpenVPN Connect e abertura universal)
+
+- **DrayTek Smart VPN Client (`SmartVPNClient.exe`)**: adicionado aos presets e clientes conhecidos, com abertura elevada via `UseShellExecute = true`, descoberta segura de perfis em `profiles.cfg` / XML / Registro (sem ler senhas), correspondência automática pelo campo **Servidor** quando **Nome da VPN** é genérico e automação dedicada com contorno de UIPI.
+- **OpenVPN Connect (`OpenVPNConnect.exe`)**: leitura rápida de perfis em disco (`%APPDATA%\OpenVPN Connect\config.json` e `profiles\*.ovpn`) complementada por `--list-profiles` com timeout de 4s, restauração confiável de janela Electron minimizada na bandeja (ignorando janelas ocultas `0x0`), conexão direta por `--connect-shortcut=<id>` e automação dedicada caso o CLI não resolva o perfil.
+- **Abertura mais confiável para todas as VPNs**: busca ampliada no Registro `Uninstall` e atalhos `.lnk` da Área de Trabalho/Menu Iniciar (com resolução segura do `.exe` alvo), fallback automático UAC para erro Win32 `740` e varredura assíncrona fora da thread da interface.
+
 # RD Gateway e importação RDP (29/10/2026)
 
 Use **Importar RDP** na barra superior, revise o novo rascunho e clique em **Salvar**. A importação não substitui cadastros. UTF-8 e UTF-16 com BOM são reconhecidos; o sufixo literal /admin é separado do endereço com aviso.

@@ -3073,4 +3073,19 @@ Tip: in the 'Client VPN' section, use the '...' button next to Application to po
   <data name="Text862BC7533CCD" xml:space="preserve">
     <value>Clear filter</value>
   </data>
+  <data name="Text54B692564E6F" xml:space="preserve">
+    <value>Opening VPN client...</value>
+  </data>
+  <data name="Text7B25D30483DF" xml:space="preserve">
+    <value>Opening {0} for profile '{1}'...</value>
+  </data>
+  <data name="Text7A5AC26113A7" xml:space="preserve">
+    <value>Opening {0}...</value>
+  </data>
+  <data name="Text0C9BCE2C72ED" xml:space="preserve">
+    <value>DrayTek Smart VPN Client already has a VPN connected.</value>
+  </data>
+  <data name="Text9021BD7ECB48" xml:space="preserve">
+    <value>OpenVPN Connect already has this VPN connected.</value>
+  </data>
 </root>

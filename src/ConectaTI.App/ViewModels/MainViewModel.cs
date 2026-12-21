@@ -53,15 +53,20 @@ public partial class MainViewModel : ObservableObject
             ? System.Windows.Threading.Dispatcher.CurrentDispatcher : null;
     public ObservableCollection<ConnectionEntry> NewDrafts => _workspace.NewDrafts;
     [ObservableProperty] private ConnectionEntry? _selectedNewDraft;
+    private void RunWithSelectionGuard(Action action)
+    {
+        var previous = _suppressSelectionGuard;
+        _suppressSelectionGuard = true;
+        try { action(); }
+        finally { _suppressSelectionGuard = previous; }
+    }
+
     partial void OnSelectedNewDraftChanged(ConnectionEntry? value)
     {
         if (!_suppressSelectionGuard && value != null && EditSessions.TryGetValue(value.Id, out var session))
         {
             CaptureSession();
-            var previous = _suppressSelectionGuard;
-            _suppressSelectionGuard = true;
-            try { SelectedConnection = null; LoadSession(session); }
-            finally { _suppressSelectionGuard = previous; }
+            RunWithSelectionGuard(() => { SelectedConnection = null; LoadSession(session); });
         }
     }
     public bool HasPendingChanges => HasUnsavedChanges();
@@ -88,16 +93,13 @@ public partial class MainViewModel : ObservableObject
         if (ActiveEditSession != null) ActiveEditSession.RecordFieldEdit();
         if (!_updatingInlineFields)
         {
-            var previous = _suppressSelectionGuard;
-            _suppressSelectionGuard = true;
-            try
+            RunWithSelectionGuard(() =>
             {
                 if (e.PropertyName is nameof(ConnectionEntry.Host) or nameof(ConnectionEntry.Port))
                     InlineHostAndPort = HostPortParser.FormatDisplay(EditingEntry.Host, EditingEntry.Port, EditingEntry.Protocol);
                 if (e.PropertyName is nameof(ConnectionEntry.Username) or nameof(ConnectionEntry.Domain))
                     InlineUserWithDomain = UserIdentityFormatter.FormatDisplay(EditingEntry.Username, EditingEntry.Domain);
-            }
-            finally { _suppressSelectionGuard = previous; }
+            });
         }
         CaptureSession();
         NotifyEditState();
@@ -133,10 +135,7 @@ public partial class MainViewModel : ObservableObject
         if (!_suppressSelectionGuard && ActiveEditSession != null)
         {
             ActiveEditSession.UpdatePassword(value);
-            var previous = _suppressSelectionGuard;
-            _suppressSelectionGuard = true;
-            try { IsPasswordMarkedForRemoval = ActiveEditSession.PasswordIntent == PasswordEditIntent.Remove; }
-            finally { _suppressSelectionGuard = previous; }
+            RunWithSelectionGuard(() => IsPasswordMarkedForRemoval = ActiveEditSession.PasswordIntent == PasswordEditIntent.Remove);
         }
         NotifyPasswordStatusProperties();
     }
@@ -152,10 +151,7 @@ public partial class MainViewModel : ObservableObject
         if (!_suppressSelectionGuard && ActiveEditSession != null)
         {
             ActiveEditSession.UpdateVpnPassword(value);
-            var previous = _suppressSelectionGuard;
-            _suppressSelectionGuard = true;
-            try { IsVpnPasswordMarkedForRemoval = ActiveEditSession.VpnPasswordIntent == PasswordEditIntent.Remove; }
-            finally { _suppressSelectionGuard = previous; }
+            RunWithSelectionGuard(() => IsVpnPasswordMarkedForRemoval = ActiveEditSession.VpnPasswordIntent == PasswordEditIntent.Remove);
         }
         NotifyVpnPasswordStatusProperties();
     }
@@ -576,16 +572,13 @@ public partial class MainViewModel : ObservableObject
     {
         _connectionsOutsideTrash = all.Where(c => !c.IsDeleted).ToList();
         _connectionsInTrash = all.Where(c => c.IsDeleted).ToList();
-        var previous = _suppressSelectionGuard;
-        _suppressSelectionGuard = true;
-        try
+        RunWithSelectionGuard(() =>
         {
             AvailableCredentials.Clear();
             AvailableCredentials.Add(new SavedCredential { Id = string.Empty, Name = L.Text("(Nenhuma senha salva)") });
             foreach (var credential in credentials) AvailableCredentials.Add(credential);
             RefreshCountsAndNavigation();
-        }
-        finally { _suppressSelectionGuard = previous; }
+        });
         ApplyFilterAndSort(selectConnectionId);
         NotifyVpnPasswordStatusProperties();
     }
@@ -615,10 +608,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (target?.Id == ActiveEditSession?.Entry.Id) return Task.FromResult(true);
         CaptureSession();
-        var previous = _suppressSelectionGuard;
-        _suppressSelectionGuard = true;
-        try { SelectedConnection = target; LoadSelectedIntoViewer(target); }
-        finally { _suppressSelectionGuard = previous; }
+        RunWithSelectionGuard(() => { SelectedConnection = target; LoadSelectedIntoViewer(target); });
         return Task.FromResult(true);
     }
 
@@ -631,10 +621,7 @@ public partial class MainViewModel : ObservableObject
         if (!await ConfirmCanLeaveCurrentEditAsync(L.Text("trocar o modo de visualização")))
             return;
 
-        var previous = _suppressSelectionGuard;
-        _suppressSelectionGuard = true;
-        try { SelectedNavigationNode = NavigationNodes.FirstOrDefault(n => n.Kind == NavigationNodeKind.All); }
-        finally { _suppressSelectionGuard = previous; }
+        RunWithSelectionGuard(() => SelectedNavigationNode = NavigationNodes.FirstOrDefault(n => n.Kind == NavigationNodeKind.All));
         CurrentViewMode = mode;
         OnPropertyChanged(nameof(IsTrashMode));
         OnPropertyChanged(nameof(IsNotTrashMode));
@@ -781,9 +768,7 @@ public partial class MainViewModel : ObservableObject
 
     private void LoadSession(ConnectionEditSession? session)
     {
-        var previous = _suppressSelectionGuard;
-        _suppressSelectionGuard = true;
-        try
+        RunWithSelectionGuard(() =>
         {
             EditingEntry.PropertyChanged -= EditingEntryChanged;
             HideRevealedPassword();
@@ -804,8 +789,7 @@ public partial class MainViewModel : ObservableObject
             InlineHostAndPort = session?.HostText ?? string.Empty;
             InlineUserWithDomain = session?.UserText ?? string.Empty;
             EditingEntry.PropertyChanged += EditingEntryChanged;
-        }
-        finally { _suppressSelectionGuard = previous; }
+        });
         NotifyProtocolDependentProperties();
         NotifyPasswordStatusProperties();
         NotifyVpnPasswordStatusProperties();
@@ -907,12 +891,11 @@ public partial class MainViewModel : ObservableObject
             node is { Kind: NavigationNodeKind.Client or NavigationNodeKind.Group }
                 ? new ConnectionListScope(node.ClientName, node.GroupName, node.Kind == NavigationNodeKind.Group) : null,
             CurrentActivityFilter);
-        var results = ConnectionListQuery.Apply(_connectionsOutsideTrash.Concat(_connectionsInTrash), criteria);
+        var activeSource = CurrentViewMode == ConnectionViewMode.Trash ? _connectionsInTrash : _connectionsOutsideTrash;
+        var results = ConnectionListQuery.Apply(activeSource, criteria);
         var currentSelectedId = targetSelectId ?? SelectedConnection?.Id;
         CaptureSession();
-        var previous = _suppressSelectionGuard;
-        _suppressSelectionGuard = true;
-        try
+        RunWithSelectionGuard(() =>
         {
             var next = ConnectionListQuery.SelectById(results, currentSelectedId);
             FilteredConnections = new ObservableCollection<ConnectionEntry>(results);
@@ -926,8 +909,7 @@ public partial class MainViewModel : ObservableObject
                     (ActiveEditSession != null && !ActiveEditSession.IsDirty && !IsSaving))
                     LoadSelectedIntoViewer(next);
             }
-        }
-        finally { _suppressSelectionGuard = previous; }
+        });
         NotifySelectedSummaryProperties();
         NotifyEditState();
         FilteredListUpdated?.Invoke();
@@ -935,114 +917,114 @@ public partial class MainViewModel : ObservableObject
 
     private void RebuildNavigationAndClientFilters()
     {
-        var previousGuard = _suppressSelectionGuard;
-        _suppressSelectionGuard = true;
-        try
+        RunWithSelectionGuard(() =>
         {
-        var previousClientFilter = SelectedClientFilter;
-        var previousNode = SelectedNavigationNode;
+            var previousClientFilter = SelectedClientFilter;
+            var previousNode = SelectedNavigationNode;
 
-        var distinctClients = _connectionsOutsideTrash
-            .Select(c => c.ClientName.Trim())
-            .Where(c => !string.IsNullOrEmpty(c))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+            var byClient = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+            var clientCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var favoritesCount = 0;
+            var recentCount = 0;
 
-        ClientFilterOptions.Clear();
-        ClientFilterOptions.Add(AllClientsFilterLabel);
-        foreach (var cl in distinctClients)
-        {
-            ClientFilterOptions.Add(cl);
-        }
-
-        SelectedClientFilter = ClientFilterOptions.Contains(previousClientFilter)
-            ? previousClientFilter
-            : AllClientsFilterLabel;
-
-        NavigationNodes.Clear();
-
-        var allNode = new NavigationNodeViewModel
-        {
-            Kind = NavigationNodeKind.All,
-            Title = "Todas as Conexões",
-            Count = _connectionsOutsideTrash.Count,
-            IconText = "🌐"
-        };
-
-        var favNode = new NavigationNodeViewModel
-        {
-            Kind = NavigationNodeKind.Favorites,
-            Title = "Favoritos",
-            Count = _connectionsOutsideTrash.Count(c => c.IsFavorite),
-            IconText = "★"
-        };
-
-        var recentNode = new NavigationNodeViewModel
-        {
-            Kind = NavigationNodeKind.Recent,
-            Title = "Recentes",
-            Count = _connectionsOutsideTrash.Count(c => c.LastOpenedAtUtc.HasValue),
-            IconText = "🕒"
-        };
-
-        NavigationNodes.Add(allNode);
-        NavigationNodes.Add(favNode);
-        NavigationNodes.Add(recentNode);
-
-        foreach (var client in distinctClients)
-        {
-            var clientConns = _connectionsOutsideTrash
-                .Where(c => string.Equals(c.ClientName.Trim(), client, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            var clientNode = new NavigationNodeViewModel
+            foreach (var conn in _connectionsOutsideTrash)
             {
-                Kind = NavigationNodeKind.Client,
-                Title = client,
-                ClientName = client,
-                Count = clientConns.Count,
-                IconText = "🏢",
-                IsExpanded = distinctClients.Count <= 25
+                if (conn.IsFavorite) favoritesCount++;
+                if (conn.LastOpenedAtUtc.HasValue) recentCount++;
+
+                var client = conn.ClientName.Trim();
+                if (client.Length == 0)
+                    continue;
+
+                if (!byClient.TryGetValue(client, out var groupCounts))
+                {
+                    groupCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    byClient[client] = groupCounts;
+                    clientCounts[client] = 0;
+                }
+
+                clientCounts[client]++;
+                var grp = string.IsNullOrWhiteSpace(conn.GroupName) ? "Geral" : conn.GroupName.Trim();
+                groupCounts[grp] = groupCounts.TryGetValue(grp, out var c) ? c + 1 : 1;
+            }
+
+            var distinctClients = byClient.Keys.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList();
+
+            ClientFilterOptions.Clear();
+            ClientFilterOptions.Add(AllClientsFilterLabel);
+            foreach (var cl in distinctClients)
+                ClientFilterOptions.Add(cl);
+
+            SelectedClientFilter = ClientFilterOptions.Contains(previousClientFilter)
+                ? previousClientFilter
+                : AllClientsFilterLabel;
+
+            NavigationNodes.Clear();
+
+            var allNode = new NavigationNodeViewModel
+            {
+                Kind = NavigationNodeKind.All,
+                Title = "Todas as Conexões",
+                Count = _connectionsOutsideTrash.Count,
+                IconText = "🌐"
             };
 
-            var groups = clientConns
-                .Select(c => string.IsNullOrWhiteSpace(c.GroupName) ? "Geral" : c.GroupName.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(g => g, StringComparer.OrdinalIgnoreCase);
-
-            foreach (var grp in groups)
+            var favNode = new NavigationNodeViewModel
             {
-                var grpCount = clientConns.Count(c =>
-                    string.Equals(string.IsNullOrWhiteSpace(c.GroupName) ? "Geral" : c.GroupName.Trim(), grp, StringComparison.OrdinalIgnoreCase));
+                Kind = NavigationNodeKind.Favorites,
+                Title = "Favoritos",
+                Count = favoritesCount,
+                IconText = "★"
+            };
 
-                clientNode.Children.Add(new NavigationNodeViewModel
+            var recentNode = new NavigationNodeViewModel
+            {
+                Kind = NavigationNodeKind.Recent,
+                Title = "Recentes",
+                Count = recentCount,
+                IconText = "🕒"
+            };
+
+            NavigationNodes.Add(allNode);
+            NavigationNodes.Add(favNode);
+            NavigationNodes.Add(recentNode);
+
+            var autoExpandClients = distinctClients.Count <= 25;
+            foreach (var client in distinctClients)
+            {
+                var clientNode = new NavigationNodeViewModel
                 {
-                    Kind = NavigationNodeKind.Group,
-                    Title = grp,
+                    Kind = NavigationNodeKind.Client,
+                    Title = client,
                     ClientName = client,
-                    GroupName = grp,
-                    Count = grpCount,
-                    IconText = "📁"
-                });
+                    Count = clientCounts[client],
+                    IconText = "🏢",
+                    IsExpanded = autoExpandClients
+                };
+
+                foreach (var (grp, grpCount) in byClient[client].OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    clientNode.Children.Add(new NavigationNodeViewModel
+                    {
+                        Kind = NavigationNodeKind.Group,
+                        Title = grp,
+                        ClientName = client,
+                        GroupName = grp,
+                        Count = grpCount,
+                        IconText = "📁"
+                    });
+                }
+
+                NavigationNodes.Add(clientNode);
             }
 
-            NavigationNodes.Add(clientNode);
-        }
-
-            if (previousNode != null)
-            {
-                SelectedNavigationNode = FindMatchingNode(NavigationNodes, previousNode) ?? allNode;
-            }
-            else
-            {
-                SelectedNavigationNode = allNode;
-            }
+            SelectedNavigationNode = previousNode != null
+                ? FindMatchingNode(NavigationNodes, previousNode) ?? allNode
+                : allNode;
 
             if (SelectedNavigationNode != null)
                 SelectedNavigationNode.IsSelected = true;
-        }
-        finally { _suppressSelectionGuard = previousGuard; }
+        });
     }
 
     private static NavigationNodeViewModel? FindMatchingNode(
@@ -1085,10 +1067,7 @@ public partial class MainViewModel : ObservableObject
     private void OpenNewDraft(ConnectionEditSession session)
     {
         _workspace.AddDraft(session);
-        var previous = _suppressSelectionGuard;
-        _suppressSelectionGuard = true;
-        try { SelectedConnection = null; LoadSession(session); }
-        finally { _suppressSelectionGuard = previous; }
+        RunWithSelectionGuard(() => { SelectedConnection = null; LoadSession(session); });
     }
 
     [RelayCommand]
@@ -1102,16 +1081,13 @@ public partial class MainViewModel : ObservableObject
     public void MarkPasswordForRemoval()
     {
         if (ActiveEditSession == null) return;
-        var previous = _suppressSelectionGuard;
-        _suppressSelectionGuard = true;
-        try
+        RunWithSelectionGuard(() =>
         {
             InlinePasswordInput = string.Empty;
             ActiveEditSession.RequestPasswordRemoval();
             IsPasswordMarkedForRemoval = ActiveEditSession.PasswordIntent == PasswordEditIntent.Remove;
             HideRevealedPassword();
-        }
-        finally { _suppressSelectionGuard = previous; }
+        });
         NotifyPasswordStatusProperties();
     }
 
@@ -1119,16 +1095,13 @@ public partial class MainViewModel : ObservableObject
     public void MarkVpnPasswordForRemoval()
     {
         if (ActiveEditSession == null) return;
-        var previous = _suppressSelectionGuard;
-        _suppressSelectionGuard = true;
-        try
+        RunWithSelectionGuard(() =>
         {
             InlineVpnPasswordInput = string.Empty;
             ActiveEditSession.RequestVpnPasswordRemoval();
             IsVpnPasswordMarkedForRemoval = ActiveEditSession.VpnPasswordIntent == PasswordEditIntent.Remove;
             HideRevealedVpnPassword();
-        }
-        finally { _suppressSelectionGuard = previous; }
+        });
         NotifyVpnPasswordStatusProperties();
     }
 
@@ -1172,22 +1145,16 @@ public partial class MainViewModel : ObservableObject
             snapshot = result.Entry;
             _dataRevision++;
             CaptureSession();
-            var previousGuard = _suppressSelectionGuard;
-            _suppressSelectionGuard = true;
-            try
+            RunWithSelectionGuard(() =>
             {
                 if (session.Revision == submitted.Revision && ReferenceEquals(ActiveEditSession, session))
                     session.Entry.PropertyChanged -= EditingEntryChanged;
                 session.AcceptSave(submitted, snapshot);
-            }
-            finally { _suppressSelectionGuard = previousGuard; }
+            });
             NewDrafts.Remove(NewDrafts.FirstOrDefault(c => c.Id == snapshot.Id)!);
             ReplacePersistedEntry(snapshot);
             if (ReferenceEquals(ActiveEditSession, session)) LoadSession(session);
-            var previous = _suppressSelectionGuard;
-            _suppressSelectionGuard = true;
-            try { RefreshCountsAndNavigation(); }
-            finally { _suppressSelectionGuard = previous; }
+            RunWithSelectionGuard(RefreshCountsAndNavigation);
             ApplyFilterAndSort(ReferenceEquals(ActiveEditSession, session) ? snapshot.Id : null);
             StatusMessage = result.CleanupPending
                 ? L.Text("Conexão salva. Limpeza do cofre pendente; será tentada novamente.")
@@ -1481,6 +1448,9 @@ public partial class MainViewModel : ObservableObject
         VpnLoginCredential? vpnLogin = candidateLogin.HasAnyValue ? candidateLogin : null;
 
         using var redaction = !string.IsNullOrEmpty(vpnSecret) ? _logger.Redact([vpnSecret]) : null;
+        if (current())
+            StatusMessage = L.Text("Abrindo cliente VPN...");
+
         var outcome = await _vpnLauncherService.LaunchAsync(snapshot, vpnLogin);
 
         if (outcome.Started)
